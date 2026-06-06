@@ -16,3 +16,7 @@ nhriDB/
 
 # 排除本地 log
 *.log
+
+# 排除 Antigravity 暫存
+.antigravitycli/
+.gemini/

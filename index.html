@@ -1,202 +1,780 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-TW" data-theme="light">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+        content="大容診所專屬看診輔助系統，提供 CVD 風險、降血脂與 SGLT2i 健保給付評估、痛風指引、腎功能 eGFR 計算、體重 BMI、熱量 TDEE、飲水量計算及門診排班等臨床工具。">
     <title>大容診所看診小工具</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+
     <style>
-        :root {
-            --primary: #2c3e50;
-            --secondary: #3498db;
-            --success: #27ae60;
-            --bg: #f0f4f8;
-            --card-bg: #ffffff;
-            --text-main: #334e68;
+        /* ========================================
+           DESIGN TOKENS — LIGHT THEME
+           ======================================== */
+        :root,
+        [data-theme="light"] {
+            --bg-base: #f0f4f8;
+            --bg-gradient: linear-gradient(160deg, #f0f4f8 0%, #d9e2ec 50%, #bcccdc 100%);
+            --header-bg: rgba(255, 255, 255, 0.85);
+            --header-shadow: 0 4px 30px rgba(0, 0, 0, 0.06);
+            --card-bg: rgba(255, 255, 255, 0.78);
+            --card-border: rgba(200, 210, 225, 0.5);
+            --card-shadow: 0 4px 18px rgba(31, 38, 135, 0.04);
+            --card-hover-shadow: 0 12px 28px rgba(31, 38, 135, 0.08);
+            --card-hover-border: rgba(49, 130, 206, 0.35);
+            --text-primary: #1a202c;
+            --text-secondary: #4a5568;
+            --text-muted: #718096;
+            --text-tooltip: #2d3748;
+            --accent-blue: #3182ce;
+            --accent-teal: #319795;
+            --accent-green: #38a169;
+            --accent-purple: #805ad5;
+            --accent-orange: #dd6b20;
+            --section-title-color: #2d3748;
+            --badge-bg: #e2e8f0;
+            --badge-color: #4a5568;
+            --footer-color: #a0aec0;
+            --toggle-bg: #e2e8f0;
+            --toggle-icon: "☀️";
+            --backdrop-blur: blur(12px);
+            --divider: rgba(0, 0, 0, 0.06);
+            --tooltip-bg: rgba(255, 255, 255, 0.95);
+            --tooltip-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
         }
-        body {
-            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
-            background-color: var(--bg);
+
+        /* ========================================
+           DESIGN TOKENS — DARK THEME
+           ======================================== */
+        [data-theme="dark"] {
+            --bg-base: #0f172a;
+            --bg-gradient: linear-gradient(160deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+            --header-bg: rgba(15, 23, 42, 0.82);
+            --header-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+            --card-bg: rgba(30, 41, 59, 0.65);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --card-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+            --card-hover-shadow: 0 12px 28px rgba(0, 0, 0, 0.35), 0 0 12px rgba(96, 165, 250, 0.06);
+            --card-hover-border: rgba(96, 165, 250, 0.4);
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --text-tooltip: #e2e8f0;
+            --accent-blue: #60a5fa;
+            --accent-teal: #2dd4bf;
+            --accent-green: #4ade80;
+            --accent-purple: #a78bfa;
+            --accent-orange: #fb923c;
+            --section-title-color: #e2e8f0;
+            --badge-bg: rgba(51, 65, 85, 0.5);
+            --badge-color: #cbd5e1;
+            --footer-color: #64748b;
+            --toggle-bg: #334155;
+            --toggle-icon: "🌙";
+            --backdrop-blur: blur(16px);
+            --divider: rgba(255, 255, 255, 0.06);
+            --tooltip-bg: rgba(15, 23, 42, 0.95);
+            --tooltip-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+
+        /* ========================================
+           GLOBAL RESET & BASE
+           ======================================== */
+        html {
+            font-size: 112.5%; /* 基於臨床閱讀需求，將首頁基礎字型大小自 16px 放大至 18px */
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
             margin: 0;
             padding: 0;
-            color: var(--text-main);
         }
+
+        body {
+            font-family: 'Inter', "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            color: var(--text-primary);
+            min-height: 100vh;
+            transition: background 0.4s ease, color 0.3s ease;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* ========================================
+           HEADER
+           ======================================== */
         header {
-            background: white;
-            color: var(--primary);
-            width: 100%;
-            padding: 15px 0;
-            text-align: center;
-            box-shadow: 0 2px 15px rgba(0,0,0,0.05);
+            background: var(--header-bg);
+            backdrop-filter: var(--backdrop-blur);
+            -webkit-backdrop-filter: var(--backdrop-blur);
+            padding: 14px 30px;
+            box-shadow: var(--header-shadow);
             display: flex;
-            flex-direction: row;
             align-items: center;
             justify-content: center;
-            gap: 25px;
+            gap: 22px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-bottom: 1px solid var(--divider);
+            transition: background 0.3s ease, box-shadow 0.3s ease;
         }
+
         .logo {
-            max-width: 80px;
-            height: auto;
+            width: 52px;
+            height: 52px;
+            object-fit: contain;
+            border-radius: 12px;
+            filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.06));
         }
-        header .title-group {
+
+        .title-group {
             text-align: left;
         }
-        header h1 {
-            margin: 0;
-            font-size: 1.6rem;
-            letter-spacing: 1px;
+
+        .title-group h1 {
+            font-family: 'Outfit', "PingFang TC", "Microsoft JhengHei", sans-serif;
+            font-size: 1.45rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: var(--text-primary);
+            transition: color 0.3s ease;
         }
-        header p {
-            margin: 2px 0 0;
-            color: #627d98;
-            font-size: 0.85rem;
-            font-weight: 300;
+
+        .title-group p {
+            font-size: 0.8rem;
+            font-weight: 400;
+            color: var(--text-muted);
+            margin-top: 2px;
+            letter-spacing: 0.3px;
         }
-        .container {
-            max-width: 1100px;
-            width: 90%;
-            margin: 40px auto;
+
+        /* Theme Toggle Button */
+        .theme-toggle {
+            position: absolute;
+            right: 28px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: var(--toggle-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 50px;
+            width: 48px;
+            height: 28px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            padding: 3px;
+            transition: background 0.3s ease, border-color 0.3s ease;
+        }
+
+        .theme-toggle::after {
+            content: "";
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--accent-blue);
+            display: block;
+            transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), background 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        [data-theme="dark"] .theme-toggle::after {
+            transform: translateX(20px);
+            background: #fbbf24;
+        }
+
+        .theme-toggle-label {
+            position: absolute;
+            right: 82px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+            user-select: none;
+        }
+
+        /* ========================================
+           MAIN CONTAINER
+           ======================================== */
+        .main-container {
+            max-width: 1200px;
+            width: 94%;
+            margin: 0 auto;
+            padding: 24px 0 48px;
+        }
+
+        /* ========================================
+           CATEGORY SECTION
+           ======================================== */
+        .category-section {
+            margin-bottom: 28px;
+        }
+
+        .category-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--divider);
+        }
+
+        .category-icon {
+            font-size: 1.2rem;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            flex-shrink: 0;
+        }
+
+        .category-header h2 {
+            font-family: 'Outfit', "PingFang TC", "Microsoft JhengHei", sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--section-title-color);
+            transition: color 0.3s ease;
+        }
+
+        /* Category Icon Colors */
+        .cat-ops .category-icon {
+            background: rgba(221, 107, 32, 0.1);
+        }
+
+        .cat-cvd .category-icon {
+            background: rgba(49, 130, 206, 0.1);
+        }
+
+        .cat-nhi .category-icon {
+            background: rgba(128, 90, 213, 0.1);
+        }
+
+        .cat-calc .category-icon {
+            background: rgba(49, 151, 149, 0.1);
+        }
+
+        .cat-life .category-icon {
+            background: rgba(56, 161, 105, 0.1);
+        }
+
+        [data-theme="dark"] .cat-ops .category-icon {
+            background: rgba(251, 146, 60, 0.12);
+        }
+
+        [data-theme="dark"] .cat-cvd .category-icon {
+            background: rgba(96, 165, 250, 0.12);
+        }
+
+        [data-theme="dark"] .cat-nhi .category-icon {
+            background: rgba(167, 139, 250, 0.12);
+        }
+
+        [data-theme="dark"] .cat-calc .category-icon {
+            background: rgba(45, 212, 191, 0.12);
+        }
+
+        [data-theme="dark"] .cat-life .category-icon {
+            background: rgba(74, 222, 128, 0.12);
+        }
+
+        /* Card Grid - Compact square grid */
+        .card-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-            gap: 30px;
+            grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+            gap: 16px;
         }
+
+        /* ========================================
+           SQUARE TOOL CARD
+           ======================================== */
         .tool-card {
             background: var(--card-bg);
-            border-radius: 16px;
-            padding: 30px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.03);
-            transition: all 0.3s ease;
+            backdrop-filter: var(--backdrop-blur);
+            -webkit-backdrop-filter: var(--backdrop-blur);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 14px 12px;
+            box-shadow: var(--card-shadow);
             text-decoration: none;
             color: inherit;
             display: flex;
             flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
             position: relative;
-            overflow: hidden;
+            min-height: 5.5rem;
+            transition:
+                transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+                box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+                border-color 0.25s ease;
         }
+
+        /* Top colored accent bar */
         .tool-card::before {
             content: "";
             position: absolute;
-            top: 0; left: 0; width: 6px; height: 100%;
-            background: var(--secondary);
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            border-radius: 12px 12px 0 0;
+            opacity: 0.8;
+            transition: opacity 0.2s ease, height 0.2s ease;
         }
+
+        .cat-ops .tool-card::before {
+            background: linear-gradient(90deg, var(--accent-orange), #ed8936);
+        }
+
+        .cat-cvd .tool-card::before {
+            background: linear-gradient(90deg, var(--accent-blue), #4299e1);
+        }
+
+        .cat-nhi .tool-card::before {
+            background: linear-gradient(90deg, var(--accent-purple), #9f7aea);
+        }
+
+        .cat-calc .tool-card::before {
+            background: linear-gradient(90deg, var(--accent-teal), #38b2ac);
+        }
+
+        .cat-life .tool-card::before {
+            background: linear-gradient(90deg, var(--accent-green), #48bb78);
+        }
+
         .tool-card:hover {
-            transform: translateY(-8px);
-            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            transform: translateY(-4px);
+            box-shadow: var(--card-hover-shadow);
+            border-color: var(--card-hover-border);
         }
-        .tool-card h2 {
-            margin: 0 0 12px 0;
-            color: var(--primary);
-            font-size: 1.4rem;
+
+        .tool-card:hover::before {
+            opacity: 1;
+            height: 5px;
         }
-        .tool-card p {
-            color: #486581;
-            font-size: 0.95rem;
-            line-height: 1.6;
-            margin-bottom: 20px;
-        }
-        .status-badge {
-            font-size: 0.7rem;
+
+        /* Card Inner Elements */
+        .tool-card h3 {
+            font-family: 'Inter', "PingFang TC", "Microsoft JhengHei", sans-serif;
+            font-size: 0.9rem;
             font-weight: 600;
-            background: #e1f5fe;
-            color: #0288d1;
-            padding: 4px 12px;
-            border-radius: 30px;
-            display: inline-block;
-            margin-bottom: 15px;
-            width: fit-content;
+            color: var(--text-primary);
+            margin: 0 0 8px 0;
+            line-height: 1.45;
+            transition: color 0.3s ease;
         }
+
+        .status-badge {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.65rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            transition: color 0.3s ease;
+        }
+
+        /* ========================================
+           PREMIUM FLOATING TOOLTIP
+           ======================================== */
+        .tooltip-content {
+            position: absolute;
+            bottom: 112%;
+            left: 50%;
+            transform: translateX(-50%) translateY(8px);
+            width: 16rem;
+            background: var(--tooltip-bg);
+            border: 1px solid var(--card-border);
+            backdrop-filter: var(--backdrop-blur);
+            -webkit-backdrop-filter: var(--backdrop-blur);
+            color: var(--text-tooltip);
+            padding: 10px 12px;
+            border-radius: 10px;
+            box-shadow: var(--tooltip-shadow);
+            font-size: 0.78rem;
+            line-height: 1.5;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 90;
+            text-align: left;
+            font-weight: 400;
+        }
+
+        /* Small Arrow */
+        .tooltip-content::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 6px;
+            border-style: solid;
+            border-color: var(--tooltip-bg) transparent transparent transparent;
+        }
+
+        .tool-card:hover .tooltip-content {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* ========================================
+           FOOTER
+           ======================================== */
         .footer {
             text-align: center;
-            padding: 30px;
-            color: #829ab1;
-            font-size: 0.85rem;
+            padding: 24px 20px 32px;
+            color: var(--footer-color);
+            font-size: 0.8rem;
+            letter-spacing: 0.3px;
+            transition: color 0.3s ease;
+        }
+
+        /* ========================================
+           ENTRANCE ANIMATIONS
+           ======================================== */
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .category-section {
+            animation: fadeSlideUp 0.4s ease-out both;
+        }
+
+        .category-section:nth-child(1) {
+            animation-delay: 0.05s;
+        }
+
+        .category-section:nth-child(2) {
+            animation-delay: 0.1s;
+        }
+
+        .category-section:nth-child(3) {
+            animation-delay: 0.15s;
+        }
+
+        .category-section:nth-child(4) {
+            animation-delay: 0.2s;
+        }
+
+        .category-section:nth-child(5) {
+            animation-delay: 0.25s;
+        }
+
+        .tool-card {
+            animation: fadeSlideUp 0.35s ease-out both;
+        }
+
+        /* ========================================
+           RESPONSIVE
+           ======================================== */
+        @media (max-width: 768px) {
+            header {
+                padding: 12px 18px;
+                gap: 12px;
+            }
+
+            .logo {
+                width: 44px;
+                height: 44px;
+            }
+
+            .title-group h1 {
+                font-size: 1.2rem;
+            }
+
+            .title-group p {
+                font-size: 0.75rem;
+            }
+
+            .theme-toggle-label {
+                display: none;
+            }
+
+            .theme-toggle {
+                right: 16px;
+            }
+
+            .main-container {
+                width: 92%;
+                padding: 20px 0 32px;
+            }
+
+            .card-grid {
+                grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+                gap: 12px;
+            }
+
+            .tooltip-content {
+                width: 14rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            header {
+                gap: 10px;
+                padding: 10px 14px;
+            }
+
+            .logo {
+                width: 36px;
+                height: 36px;
+                border-radius: 8px;
+            }
+
+            .title-group h1 {
+                font-size: 1.05rem;
+            }
+
+            .card-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .tooltip-content {
+                display: none;
+            }
+        }
+
+        /* Focus styles for accessibility */
+        .tool-card:focus-visible {
+            outline: 3px solid var(--accent-blue);
+            outline-offset: 2px;
+        }
+
+        .theme-toggle:focus-visible {
+            outline: 3px solid var(--accent-blue);
+            outline-offset: 2px;
         }
     </style>
 </head>
+
 <body>
 
-<header>
-    <img src="Logo Clinic.png" alt="大容診所 Logo" class="logo">
-    <div class="title-group">
-        <h1>大容診所看診小工具</h1>
-        <p>專業、精確、在地化的臨床決策輔助系統</p>
+    <header>
+        <img src="Logo Clinic.png" alt="大容診所 Logo" class="logo">
+        <div class="title-group">
+            <h1>大容診所看診小工具</h1>
+            <p>專業、精確、在地化的臨床決策輔助系統</p>
+        </div>
+        <span class="theme-toggle-label" id="theme-label">深色模式</span>
+        <button class="theme-toggle" id="theme-toggle" aria-label="切換深色/淺色模式" title="切換深色/淺色模式"></button>
+    </header>
+
+    <main class="main-container">
+
+        <!-- ===== 1. 診所行政與排班 ===== -->
+        <section class="category-section cat-ops">
+            <div class="category-header">
+                <div class="category-icon">🗓️</div>
+                <h2>診所行政與排班</h2>
+            </div>
+            <div class="card-grid">
+                <a href="Clinic_hours/schedule_generator/index.html" class="tool-card" id="card-schedule">
+                    <h3>門診時間表產生器</h3>
+                    <span class="status-badge">最後更新: 2026/05/16</span>
+                    <div class="tooltip-content">
+                        大容診所門診班表編輯器。支援醫師排班管理、月份切換、人力時數統計、背景底圖匯入及 PNG 門診表影像輸出。
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- ===== 2. 心血管與慢性病風險 ===== -->
+        <section class="category-section cat-cvd">
+            <div class="category-header">
+                <div class="category-icon">❤️</div>
+                <h2>心血管與慢性病風險</h2>
+            </div>
+            <div class="card-grid">
+                <a href="tools/cvd/cvd_calculator.html" class="tool-card" id="card-cvd">
+                    <h3>CVD 風險計算器</h3>
+                    <span class="status-badge">最後更新: 2026/05/08</span>
+                    <div class="tooltip-content">
+                        包含 TwCCCC (2023) 與 ASCVD (2013 PCE) 計算。整合台灣 2024 最新心臟學會指引與血壓控制目標。
+                    </div>
+                </a>
+                <a href="tools/hpa/hpa_risk_calculator.html" class="tool-card" id="card-hpa-risk">
+                    <h3>10年慢性病風險評估</h3>
+                    <span class="status-badge">最後更新: 2026/05/11</span>
+                    <div class="tooltip-content">
+                        依據國健署「科學算病館」本土模型。預測 10 年內罹患心血管疾病、中風、糖尿病之風險，提供精確本土模型計算與分級處置建議。
+                    </div>
+                </a>
+                <a href="tools/cvd/dvt_calculator.html" class="tool-card" id="card-dvt">
+                    <h3>DVT 臨床評估與 Wells 指引</h3>
+                    <span class="status-badge">最後更新: 2026/06/06</span>
+                    <div class="tooltip-content">
+                        整合 Wells' Criteria (2003) 下肢深部靜脈栓塞評估。支援年齡調整 D-dimer 排除標準與臨床決策流程，內建英文 SOAP 病歷一鍵複製。
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- ===== 3. 健保給付評估 ===== -->
+        <section class="category-section cat-nhi">
+            <div class="category-header">
+                <div class="category-icon">🏥</div>
+                <h2>健保給付評估</h2>
+            </div>
+            <div class="card-grid">
+                <a href="tools/nhi/statin_reimbursement.html" class="tool-card" id="card-statin">
+                    <h3>健保降血脂給付評估</h3>
+                    <span class="status-badge">最後更新: 2026/05/08</span>
+                    <div class="tooltip-content">
+                        自動判定健保給付 Statin 類藥物之起始門檻與治療目標。內建危險因子點檢表，精確符合 2021 健保規範。
+                    </div>
+                </a>
+                <a href="tools/nhi/sglt2i_calculator.html" class="tool-card" id="card-sglt2i">
+                    <h3>SGLT2i 健保給付評估</h3>
+                    <span class="status-badge">最後更新: 2026/05/08</span>
+                    <div class="tooltip-content">
+                        整合 2025/03 最新擴大給付規範。涵蓋糖尿病、心衰竭 (LVEF ≤ 49%) 及慢性腎臟病 (UACR 200-5000) 之給付判定。
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- ===== 4. 臨床計算與轉換 ===== -->
+        <section class="category-section cat-calc">
+            <div class="category-header">
+                <div class="category-icon">🧮</div>
+                <h2>臨床計算與轉換</h2>
+            </div>
+            <div class="card-grid">
+                <a href="tools/renal/egfr_calculator.html" class="tool-card" id="card-egfr">
+                    <h3>腎功能 eGFR 計算器</h3>
+                    <span class="status-badge">最後更新: 2026/05/08</span>
+                    <div class="tooltip-content">
+                        提供 CKD-EPI (2021) 與 MDRD 雙公式計算，自動進行 CKD 分期並提供臨床處置建議。
+                    </div>
+                </a>
+                <a href="tools/lipid/lipid_calculator.html" class="tool-card" id="card-lipid">
+                    <h3>血脂自動換算</h3>
+                    <span class="status-badge">最後更新: 2026/05/09</span>
+                    <div class="tooltip-content">
+                        提供 TC, TG, HDL, LDL 任三項數值，自動依據 Friedewald 公式推算第四項，快速輔助臨床決策。
+                    </div>
+                </a>
+                <a href="tools/gout/gout_calculator.html" class="tool-card" id="card-gout">
+                    <h3>痛風風險評估</h3>
+                    <span class="status-badge">最後更新: 2026/05/08</span>
+                    <div class="tooltip-content">
+                        整合 2024 台灣最新指引。提供降尿酸藥物 (ULT) 啟動門檻判定、治療目標建議，及基於腎功能的藥物選擇指引。
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- ===== 5. 生活型態與衛教 ===== -->
+        <section class="category-section cat-life">
+            <div class="category-header">
+                <div class="category-icon">🥗</div>
+                <h2>生活型態與衛教</h2>
+            </div>
+            <div class="card-grid">
+                <a href="tools/hpa/ibw_calculator.html" class="tool-card" id="card-ibw">
+                    <h3>理想體重與 BMI 計算器</h3>
+                    <span class="status-badge">最後更新: 2026/05/11</span>
+                    <div class="tooltip-content">
+                        依據國健署標準計算 BMI 與理想體重 (IBW)。自動判定體位分類，並計算距離健康體重範圍所需調整之公斤數。
+                    </div>
+                </a>
+                <a href="tools/hpa/water_calculator.html" class="tool-card" id="card-water">
+                    <h3>每日飲水量計算器</h3>
+                    <span class="status-badge">最後更新: 2026/05/12</span>
+                    <div class="tooltip-content">
+                        依據 NASEM 與 EFSA 科學實證模型。提供基於體重與活動量的水分需求估算，並自動扣除食物佔比，精確計算純水攝取量。
+                    </div>
+                </a>
+                <a href="tools/hpa/calorie_calculator.html" class="tool-card" id="card-calorie">
+                    <h3>每日所需熱量 (TDEE)</h3>
+                    <span class="status-badge">最後更新: 2026/05/18</span>
+                    <div class="tooltip-content">
+                        依據國健署 DRIs 第八版實證公式。提供精確模式 (EER) 與臨床簡易模式切換，輔助體重管理與營養衛教。
+                    </div>
+                </a>
+            </div>
+        </section>
+
+    </main>
+
+    <div class="footer">
+        © 2026 大容診所 | 系統版本: 2.3.0
     </div>
-</header>
 
-<div class="container">
-    <!-- CVD Calculator Card -->
-    <a href="tools/cvd/cvd_calculator.html" class="tool-card">
-        <div class="status-badge">最後更新: 2026/05/08</div>
-        <h2>CVD 風險計算器</h2>
-        <p>包含 TwCCCC (2023) 與 ASCVD (2013 PCE) 計算。整合台灣 2024 最新心臟學會指引與血壓控制目標。</p>
-    </a>
+    <script>
+        // ==========================================
+        // Theme Toggle with localStorage persistence
+        // ==========================================
+        (function () {
+            const toggle = document.getElementById('theme-toggle');
+            const label = document.getElementById('theme-label');
+            const html = document.documentElement;
+            const STORAGE_KEY = 'clinic-dashboard-theme';
 
-    <!-- NHI Statin Card -->
-    <a href="tools/nhi/statin_reimbursement.html" class="tool-card">
-        <div class="status-badge">最後更新: 2026/05/08</div>
-        <h2>健保降血脂給付評估 (2.6.1)</h2>
-        <p>自動判定健保給付 Statin 類藥物之起始門檻與治療目標。內建危險因子點檢表，精確符合 2021 健保規範。</p>
-    </a>
+            function applyTheme(theme) {
+                html.setAttribute('data-theme', theme);
+                label.textContent = theme === 'dark' ? '淺色模式' : '深色模式';
+            }
 
-    <!-- SGLT2i Reimbursement Card -->
-    <a href="tools/nhi/sglt2i_calculator.html" class="tool-card">
-        <div class="status-badge">新上線 (2026/05/08)</div>
-        <h2>SGLT2i 健保給付評估</h2>
-        <p>整合 2025/03 最新擴大給付規範。涵蓋糖尿病、心衰竭 (LVEF ≤ 49%) 及慢性腎臟病 (UACR 200-5000) 之給付判定。</p>
-    </a>
+            // 1. Check localStorage first
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                applyTheme(saved);
+            } else {
+                // 2. Fall back to system preference
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                applyTheme(prefersDark ? 'dark' : 'light');
+            }
 
-    <!-- Renal Function Calculator Card -->
-    <a href="tools/renal/egfr_calculator.html" class="tool-card">
-        <div class="status-badge">最後更新: 2026/05/08</div>
-        <h2>腎功能 eGFR 計算器</h2>
-        <p>提供 CKD-EPI (2021) 與 MDRD 雙公式計算，自動進行 CKD 分期並提供臨床處置建議。</p>
-    </a>
+            // 3. Listen for system preference changes (only if no manual override)
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+                if (!localStorage.getItem(STORAGE_KEY)) {
+                    applyTheme(e.matches ? 'dark' : 'light');
+                }
+            });
 
-    <!-- Lipid Calculator Card -->
-    <a href="tools/lipid/lipid_calculator.html" class="tool-card">
-        <div class="status-badge">最後更新: 2026/05/09</div>
-        <h2>血脂自動換算</h2>
-        <p>提供 TC, TG, HDL, LDL 任三項數值，自動依據 Friedewald 公式推算第四項，快速輔助臨床決策。</p>
-    </a>
+            // 4. Manual toggle
+            toggle.addEventListener('click', () => {
+                const current = html.getAttribute('data-theme');
+                const next = current === 'dark' ? 'light' : 'dark';
+                applyTheme(next);
+                localStorage.setItem(STORAGE_KEY, next);
+            });
+        })();
 
-    <!-- Gout Assessment Tool Card -->
-    <a href="tools/gout/gout_calculator.html" class="tool-card">
-        <div class="status-badge">最後更新: 2026/05/08</div>
-        <h2>代謝/痛風風險評估</h2>
-        <p>整合 2024 台灣最新指引。提供降尿酸藥物 (ULT) 啟動門檻判定、治療目標建議，及基於腎功能的藥物選擇指引。</p>
-    </a>
-
-    <!-- HPA Risk Calculator Card -->
-    <a href="tools/hpa/hpa_risk_calculator.html" class="tool-card">
-        <div class="status-badge">最後更新: 2026/05/11</div>
-        <h2>10年慢性病風險評估</h2>
-        <p>依據國健署「科學算病館」本土模型。預測 10 年內罹患心血管疾病、中風、糖尿病之風險，提供精確本土模型計算與分級處置建議。</p>
-    </a>
-
-    <!-- IBW & BMI Calculator Card -->
-    <a href="tools/hpa/ibw_calculator.html" class="tool-card">
-        <div class="status-badge">最後更新: 2026/05/11</div>
-        <h2>理想體重與 BMI 計算器</h2>
-        <p>依據國健署標準計算 BMI 與理想體重 (IBW)。自動判定體位分類，並計算距離健康體重範圍所需調整之公斤數。</p>
-    </a>
-
-    <!-- Water Intake Calculator Card -->
-    <a href="tools/hpa/water_calculator.html" class="tool-card">
-        <div class="status-badge">最後更新: 2026/05/12</div>
-        <h2>每日飲水量計算器</h2>
-        <p>依據 NASEM 與 EFSA 科學實證模型。提供基於體重與活動量的水分需求估算，並自動扣除食物佔比，精確計算純水攝取量。</p>
-    </a>
-
-    <!-- Calorie Intake Calculator Card -->
-    <a href="tools/hpa/calorie_calculator.html" class="tool-card">
-        <div class="status-badge">新上線 (2026/05/18)</div>
-        <h2>每日所需熱量 (TDEE)</h2>
-        <p>依據國健署 DRIs 第八版實證公式。提供精確模式 (EER) 與臨床簡易模式切換，輔助體重管理與營養衛教。</p>
-    </a>
-</div>
-
-<div class="footer">
-    © 2026 大容診所 | 系統版本: 1.0.0 Alpha
-</div>
+        // ==========================================
+        // Staggered card entrance animations
+        // ==========================================
+        (function () {
+            const cards = document.querySelectorAll('.tool-card');
+            cards.forEach((card, i) => {
+                card.style.animationDelay = (0.04 + i * 0.03) + 's';
+            });
+        })();
+    </script>
 
 </body>
+
 </html>

@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>門診時間表產生器</title>
+    <style>
+        body { font-family: 'Microsoft JhengHei', Arial, sans-serif; background: #f0f4f8; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1200px; margin: auto; display: flex; gap: 20px; }
+        .editor-panel { flex: 1; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .preview-panel { flex: 1; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
+        h1, h2 { color: #2c5282; margin-top: 0; }
+        .controls { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; flex-wrap: wrap; }
+        select, button, input[type="color"], input[type="range"] { padding: 8px 12px; font-size: 16px; border: 1px solid #cbd5e0; border-radius: 4px; }
+        button { background: #3182ce; color: white; border: none; cursor: pointer; transition: 0.2s; }
+        button:hover { background: #2b6cb0; }
+        
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: center; }
+        th { background: #edf2f7; }
+        .date-label { font-size: 12px; color: #718096; margin-bottom: 4px; }
+        .shift-btn { display: block; width: 100%; margin-bottom: 4px; padding: 4px; font-size: 14px; cursor: pointer; background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 4px; }
+        .shift-btn.liu { color: #2e8b57; font-weight: bold; border-color: #2e8b57; }
+        .shift-btn.hsiao { color: #ba55d3; font-weight: bold; border-color: #ba55d3; }
+        .shift-btn.closed { color: #e53e3e; }
+        
+        #canvas-preview { max-width: 100%; height: auto; border: 1px solid #e2e8f0; margin-top: 10px; }
+        
+        .file-input-wrapper { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="editor-panel">
+        <h1>大容診所-門診表產生器</h1>
+        
+        <div class="file-input-wrapper" style="display: none;" id="manual-upload-wrapper">
+            <label>1. 上傳背景底圖 (template.png): </label>
+            <input type="file" id="template-upload" accept="image/png, image/jpeg">
+            <small style="color: #666; display: block; margin-top: 4px;">* 因瀏覽器限制，請手動載入底圖以啟用下載功能。</small>
+        </div>
+
+        <div class="controls">
+            <label>1. 選擇月份: </label>
+            <button onclick="previousMonth()" title="上個月">◀</button>
+            <select id="year-select"></select>
+            <span>年</span>
+            <select id="month-select"></select>
+            <span>月</span>
+            <button onclick="nextMonth()" title="下個月">▶</button>
+        </div>
+
+        <div class="controls">
+            <label>早班底色: <input type="color" id="morning-bg-color" value="#E6FFEC"></label>
+            <label>早班透明度: <input type="range" id="morning-opacity" min="0" max="1" step="0.05" value="0.15"></label>
+            <label>早班文字: <input type="color" id="morning-text-color" value="#1E8B57"></label>
+            <label>晚班底色: <input type="color" id="evening-bg-color" value="#51B94D"></label>
+            <label>晚班透明度: <input type="range" id="evening-opacity" min="0" max="1" step="0.05" value="0.9"></label>
+            <label>晚班文字: <input type="color" id="evening-text-color" value="#FFFFFF"></label>
+            <label>門診表標題: <input type="color" id="title-text-color" value="#006030"></label>
+            <button onclick="saveSettings()">儲存設定</button>
+            <button onclick="generateScheduleData()">重新產生預設班表</button>
+        </div>
+
+        <div id="schedule-stats" style="margin-bottom: 20px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc;">
+            <h2 style="margin: 0 0 10px; font-size: 1.1rem;">人力時數統計</h2>
+            <div id="schedule-stats-content" style="display: grid; gap: 8px;">
+                <div id="stats-liu">劉：上午 0 診、下午 0 診，總計 0 小時</div>
+                <div id="stats-hsiao">蕭：上午 0 診、下午 0 診，總計 0 小時</div>
+            </div>
+        </div>
+
+        <div id="schedule-editor">
+            <!-- Table will be generated here -->
+        </div>
+    </div>
+
+    <div class="preview-panel">
+        <h2>預覽與輸出</h2>
+        <button onclick="downloadImage()" style="background: #d69e2e;">2. 下載為 PNG</button>
+        <br>
+        <canvas id="out-canvas" style="display:none;"></canvas>
+        <img id="canvas-preview" src="" alt="圖片產生中..." />
+    </div>
+</div>
+
+<script>
+    const shiftOptions = ["劉", "蕭", "休診", ""];
+    let scheduleData = []; 
+    let templateImg = null;
+    let savedSettings = null;
+    let savedScheduleKey = null;
+
+    // Initialize Selectors
+    const yearSelect = document.getElementById('year-select');
+    const monthSelect = document.getElementById('month-select');
+    const currentYear = new Date().getFullYear();
+    for (let y = currentYear - 1; y <= currentYear + 2; y++) {
+        yearSelect.options.add(new Option(y, y));
+    }
+    yearSelect.value = currentYear;
+    for (let m = 1; m <= 12; m++) {
+        monthSelect.options.add(new Option(m, m));
+    }
+    monthSelect.value = new Date().getMonth() + 1;
+
+    const morningBgColorInput = document.getElementById('morning-bg-color');
+    const morningTextColorInput = document.getElementById('morning-text-color');
+    const morningOpacityInput = document.getElementById('morning-opacity');
+    const eveningBgColorInput = document.getElementById('evening-bg-color');
+    const eveningTextColorInput = document.getElementById('evening-text-color');
+    const eveningOpacityInput = document.getElementById('evening-opacity');
+    const titleTextColorInput = document.getElementById('title-text-color');
+
+    function loadSettings() {
+        const settings = JSON.parse(localStorage.getItem('clinicScheduleSettings') || '{}');
+        if (settings.morningBgColor) morningBgColorInput.value = settings.morningBgColor;
+        if (settings.morningTextColor) morningTextColorInput.value = settings.morningTextColor;
+        if (settings.morningOpacity !== undefined) morningOpacityInput.value = settings.morningOpacity;
+        if (settings.eveningBgColor) eveningBgColorInput.value = settings.eveningBgColor;
+        if (settings.eveningTextColor) eveningTextColorInput.value = settings.eveningTextColor;
+        if (settings.eveningOpacity !== undefined) eveningOpacityInput.value = settings.eveningOpacity;
+        if (settings.titleTextColor) titleTextColorInput.value = settings.titleTextColor;
+        if (settings.year) yearSelect.value = settings.year;
+        if (settings.month) monthSelect.value = settings.month;
+        savedSettings = settings;
+        return settings;
+    }
+
+    function saveSettings() {
+        const year = yearSelect.value;
+        const month = monthSelect.value;
+        const scheduleKey = `schedule_${year}_${month}`;
+        
+        const settings = {
+            morningBgColor: morningBgColorInput.value,
+            morningTextColor: morningTextColorInput.value,
+            morningOpacity: morningOpacityInput.value,
+            eveningBgColor: eveningBgColorInput.value,
+            eveningTextColor: eveningTextColorInput.value,
+            eveningOpacity: eveningOpacityInput.value,
+            titleTextColor: titleTextColorInput.value,
+            year: year,
+            month: month
+        };
+        
+        // Save general settings
+        localStorage.setItem('clinicScheduleSettings', JSON.stringify(settings));
+        
+        // Save schedule data for this specific month
+        localStorage.setItem(scheduleKey, JSON.stringify(scheduleData));
+        
+        savedSettings = settings;
+        alert('設定已儲存！');
+    }
+
+    loadSettings();
+
+    function hexToRgba(hex, alpha) {
+        const normalized = hex.replace('#', '');
+        const hexFull = normalized.length === 3 ? normalized.split('').map(c => c + c).join('') : normalized;
+        const bigint = parseInt(hexFull, 16);
+        const r = (bigint >> 16) & 255;
+        const g = (bigint >> 8) & 255;
+        const b = bigint & 255;
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    [morningBgColorInput, morningTextColorInput, eveningBgColorInput, eveningTextColorInput, titleTextColorInput].forEach(input => {
+        input.addEventListener('input', renderCanvas);
+    });
+    [morningOpacityInput, eveningOpacityInput].forEach(input => {
+        input.addEventListener('input', renderCanvas);
+    });
+
+    // Handle Year/Month Change automatically
+    yearSelect.addEventListener('change', handleYearMonthChange);
+    monthSelect.addEventListener('change', handleYearMonthChange);
+
+    function getCurrentSelectionKey() {
+        return `schedule_${yearSelect.value}_${monthSelect.value}`;
+    }
+
+    function restoreSavedScheduleIfAvailable() {
+        const currentKey = getCurrentSelectionKey();
+        const savedScheduleJSON = localStorage.getItem(currentKey);
+        if (savedScheduleJSON) {
+            try {
+                scheduleData = JSON.parse(savedScheduleJSON);
+                renderEditor();
+                return true;
+            } catch (e) {
+                console.log("Failed to parse saved schedule:", e);
+                return false;
+            }
+        }
+        return false;
+    }
+
+    function handleYearMonthChange() {
+        if (!restoreSavedScheduleIfAvailable()) {
+            generateScheduleData();
+        }
+    }
+
+    function previousMonth() {
+        let year = parseInt(yearSelect.value);
+        let month = parseInt(monthSelect.value);
+        
+        month--;
+        if (month < 1) {
+            month = 12;
+            year--;
+        }
+        
+        yearSelect.value = year;
+        monthSelect.value = month;
+        handleYearMonthChange();
+    }
+
+    function nextMonth() {
+        let year = parseInt(yearSelect.value);
+        let month = parseInt(monthSelect.value);
+        
+        month++;
+        if (month > 12) {
+            month = 1;
+            year++;
+        }
+        
+        yearSelect.value = year;
+        monthSelect.value = month;
+        handleYearMonthChange();
+    }
+
+    // Auto-load template image
+    window.addEventListener('DOMContentLoaded', () => {
+        const img = new Image();
+        img.onload = () => {
+            templateImg = img;
+            console.log("Default template loaded.");
+            renderCanvas();
+        };
+        img.onerror = () => {
+            console.log("Could not auto-load template.png. Showing manual upload fallback.");
+            document.getElementById('manual-upload-wrapper').style.display = 'block';
+        };
+        img.src = "../template.png";
+    });
+
+    // Handle template image upload
+    document.getElementById('template-upload').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            templateImg = new Image();
+            templateImg.onload = () => {
+                renderCanvas();
+            };
+            templateImg.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    // Generate Default Schedule Data
+    function generateScheduleData() {
+        const year = parseInt(yearSelect.value);
+        const month = parseInt(monthSelect.value);
+        scheduleData = [];
+        
+        const daysInMonth = new Date(year, month, 0).getDate();
+        let currentWeek = [];
+        let saturdayCount = 0;
+
+        for (let day = 1; day <= daysInMonth; day++) {
+            const date = new Date(year, month - 1, day);
+            const dayOfWeek = date.getDay(); // 0:Sun, 1:Mon ... 6:Sat
+
+            if (dayOfWeek === 0) continue; // Skip Sundays in our 6-day grid
+
+            let m = "", e = "";
+            
+            if (dayOfWeek >= 1 && dayOfWeek <= 4) {
+                // Mon-Thu
+                m = "蕭"; e = "劉";
+            } else if (dayOfWeek === 5) {
+                // Fri
+                m = "劉"; e = "蕭";
+            } else if (dayOfWeek === 6) {
+                // Sat
+                saturdayCount++;
+                if (saturdayCount % 2 !== 0) {
+                    m = "劉"; e = "劉"; // Odd Sat
+                } else {
+                    m = "蕭"; e = "劉"; // Even Sat
+                }
+            }
+
+            currentWeek.push({ day, dayOfWeek, m, e });
+
+            if (dayOfWeek === 6 || day === daysInMonth) {
+                scheduleData.push(currentWeek);
+                currentWeek = [];
+            }
+        }
+        
+        renderEditor();
+    }
+
+    function renderEditor() {
+        const editor = document.getElementById('schedule-editor');
+        let html = `<table><thead><tr><th>早/晚</th><th>一</th><th>二</th><th>三</th><th>四</th><th>五</th><th>六</th></tr></thead><tbody>`;
+        
+        scheduleData.forEach((week, wIndex) => {
+            let rowDate = `<tr><td>日期</td>`;
+            let rowM = `<tr><td>早</td>`;
+            let rowE = `<tr><td>晚</td>`;
+
+            // Padding for first week if month doesn't start on Monday
+            let firstDayIdx = week[0].dayOfWeek;
+            for(let i=1; i<firstDayIdx; i++) {
+                rowDate += `<td></td>`;
+                rowM += `<td></td>`;
+                rowE += `<td></td>`;
+            }
+
+            week.forEach((dayData, dIndex) => {
+                rowDate += `<td><div class="date-label">${monthSelect.value}/${dayData.day}</div></td>`;
+                rowM += `<td><button class="shift-btn ${getShiftClass(dayData.m)}" onclick="cycleShift(${wIndex}, ${dIndex}, 'm')">${dayData.m || '-'}</button></td>`;
+                rowE += `<td><button class="shift-btn ${getShiftClass(dayData.e)}" onclick="cycleShift(${wIndex}, ${dIndex}, 'e')">${dayData.e || '-'}</button></td>`;
+            });
+
+            // Padding for last week if month doesn't end on Saturday
+            let lastDayIdx = week[week.length-1].dayOfWeek;
+            for(let i=lastDayIdx; i<6; i++) {
+                rowDate += `<td></td>`;
+                rowM += `<td></td>`;
+                rowE += `<td></td>`;
+            }
+
+            rowDate += `</tr>`;
+            rowM += `</tr>`;
+            rowE += `</tr>`;
+            
+            html += rowDate + rowM + rowE;
+        });
+
+        html += `</tbody></table>`;
+        editor.innerHTML = html;
+        updateScheduleStats();
+        
+        // Auto update canvas when data changes
+        if (templateImg) {
+            renderCanvas();
+        }
+    }
+
+    function updateScheduleStats() {
+        const stats = calculateScheduleStats();
+        const liuStats = document.getElementById('stats-liu');
+        const hsiaoStats = document.getElementById('stats-hsiao');
+        liuStats.textContent = `劉：上午 ${stats.liuMorningCount} 診、下午 ${stats.liuAfternoonCount} 診，總計 ${stats.liuTotalHours} 小時`;
+        hsiaoStats.textContent = `蕭：上午 ${stats.hsiaoMorningCount} 診、下午 ${stats.hsiaoAfternoonCount} 診，總計 ${stats.hsiaoTotalHours} 小時`;
+    }
+
+    function calculateScheduleStats() {
+        const counts = {
+            liuMorning: 0,
+            liuAfternoon: 0,
+            hsiaoMorning: 0,
+            hsiaoAfternoon: 0,
+        };
+
+        scheduleData.forEach(week => {
+            week.forEach(day => {
+                if (day.m === '劉') counts.liuMorning++;
+                if (day.m === '蕭') counts.hsiaoMorning++;
+                if (day.e === '劉') counts.liuAfternoon++;
+                if (day.e === '蕭') counts.hsiaoAfternoon++;
+            });
+        });
+
+        return {
+            liuMorningCount: counts.liuMorning,
+            liuAfternoonCount: counts.liuAfternoon,
+            hsiaoMorningCount: counts.hsiaoMorning,
+            hsiaoAfternoonCount: counts.hsiaoAfternoon,
+            liuTotalHours: counts.liuMorning * 4 + counts.liuAfternoon * 4.5,
+            hsiaoTotalHours: counts.hsiaoMorning * 4 + counts.hsiaoAfternoon * 4.5,
+        };
+    }
+
+    function getShiftClass(shiftName) {
+        if (shiftName === "劉") return "liu";
+        if (shiftName === "蕭") return "hsiao";
+        if (shiftName === "休診") return "closed";
+        return "";
+    }
+
+    function cycleShift(wIndex, dIndex, period) {
+        const current = scheduleData[wIndex][dIndex][period];
+        let idx = shiftOptions.indexOf(current);
+        idx = (idx + 1) % shiftOptions.length;
+        scheduleData[wIndex][dIndex][period] = shiftOptions[idx];
+        renderEditor(); // This will also call renderCanvas
+    }
+
+    // Canvas Rendering
+    function renderCanvas() {
+        const canvas = document.getElementById('out-canvas');
+        const ctx = canvas.getContext('2d');
+        const preview = document.getElementById('canvas-preview');
+
+        // Set default canvas size if no template
+        let w, h;
+        if (templateImg) {
+            w = templateImg.width;
+            h = templateImg.height;
+        } else {
+            w = 1000; // Default width
+            h = 800; // Default height
+        }
+        canvas.width = w;
+        canvas.height = h;
+
+        // Draw template or default background
+        if (templateImg) {
+            ctx.drawImage(templateImg, 0, 0);
+        } else {
+            // Draw default white background with border
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = '#cccccc';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(0, 0, w, h);
+        }
+
+        const scale = w / 1000; // Reference scale factor
+
+        // --- Configuration & Styles ---
+        const year = yearSelect.value;
+        const month = monthSelect.value;
+        const titleText = `${year}年${month}月門診表`;
+        
+        // Colors
+        const colorLiu = "#1e8b57";   // Green
+        const colorHsiao = "#ba55d3"; // Purple
+        const colorTitle = "#1a365d"; // Dark Blue / Black
+        const gridBorder = "#4a7c59"; // Dark green grid line
+
+        // Measurements
+        const tableMarginX = w * 0.08;
+        const tableWidth = w * 0.84;
+        const colWidth = tableWidth / 7;
+        const startY = h * 0.22; // Start of table
+        
+        // --- Draw Title ---
+        ctx.fillStyle = titleTextColorInput.value;
+        ctx.font = `bold ${78 * scale}px '王漢宗顏楷體繁', 'Microsoft JhengHei'`;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        
+        // Add shadow effect
+        ctx.shadowColor = "rgba(0, 0, 0, 0.4)";
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetX = 3;
+        ctx.shadowOffsetY = 3;
+        
+        // Title position Y approx 14% of height based on template visual
+        // Align title to the right edge of the table, moved down slightly
+        ctx.fillText(titleText, tableMarginX + tableWidth, h * 0.16 + 25 * scale);
+        
+        // Reset shadow for the rest of the canvas drawing
+        ctx.shadowColor = "transparent";
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+
+        // --- Draw Table Header (一 ~ 六) ---
+        let currentY = startY;
+        const headerHeight = 60 * scale;
+        
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(tableMarginX, currentY, tableWidth, headerHeight);
+        ctx.strokeStyle = gridBorder;
+        ctx.lineWidth = 2 * scale;
+        ctx.strokeRect(tableMarginX, currentY, tableWidth, headerHeight);
+
+        const daysHeader = ["", "一", "二", "三", "四", "五", "六"];
+        ctx.fillStyle = colorTitle;
+        ctx.font = `bold ${40 * scale}px 'Microsoft JhengHei'`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        
+        for (let i = 0; i < 7; i++) {
+            const cx = tableMarginX + i * colWidth;
+            // Draw column separator
+            if (i > 0) {
+                ctx.beginPath();
+                ctx.moveTo(cx, currentY);
+                ctx.lineTo(cx, currentY + headerHeight);
+                ctx.stroke();
+            }
+            if (i > 0) {
+                ctx.fillText(daysHeader[i], cx + colWidth / 2, currentY + headerHeight / 2);
+            }
+        }
+        currentY += headerHeight;
+
+        // --- Draw Weeks ---
+        const dateRowHeight = 40 * scale;
+        const shiftRowHeight = 65 * scale;
+        
+        scheduleData.forEach((week) => {
+            const blockHeight = dateRowHeight + shiftRowHeight * 2;
+            
+            // Draw grid for this week block
+            ctx.strokeStyle = gridBorder;
+            ctx.lineWidth = 2 * scale;
+            
+            // Draw Horizontal lines
+            // Bottom of date row
+            ctx.beginPath();
+            ctx.moveTo(tableMarginX + colWidth, currentY + dateRowHeight);
+            ctx.lineTo(tableMarginX + tableWidth, currentY + dateRowHeight);
+            ctx.stroke();
+            
+            // Middle of shift rows
+            ctx.beginPath();
+            ctx.moveTo(tableMarginX, currentY + dateRowHeight + shiftRowHeight);
+            ctx.lineTo(tableMarginX + tableWidth, currentY + dateRowHeight + shiftRowHeight);
+            ctx.stroke();
+            
+            // Bottom of week block
+            ctx.beginPath();
+            ctx.moveTo(tableMarginX, currentY + blockHeight);
+            ctx.lineTo(tableMarginX + tableWidth, currentY + blockHeight);
+            ctx.stroke();
+
+            // Left Sidebar (早/晚) Text - Centered vertically and stacked
+            ctx.fillStyle = colorTitle;
+            ctx.textBaseline = "middle";
+            
+            // Morning sidebar background
+            const morningBg = hexToRgba(morningBgColorInput.value, parseFloat(morningOpacityInput.value));
+            ctx.fillStyle = morningBg;
+            ctx.fillRect(tableMarginX, currentY + dateRowHeight, colWidth, shiftRowHeight);
+
+            // Morning sidebar text
+            const mCenterY = currentY + dateRowHeight + shiftRowHeight/2;
+            ctx.fillStyle = morningTextColorInput.value;
+            ctx.textAlign = "left";
+            ctx.font = `bold ${35 * scale}px 'Microsoft JhengHei'`;
+            ctx.fillText("早", tableMarginX + colWidth * 0.1, mCenterY);
+            
+            ctx.textAlign = "right";
+            ctx.font = `${22 * scale}px 'Arial'`;
+            ctx.fillText("08:30", tableMarginX + colWidth * 0.9, mCenterY - 14*scale);
+            ctx.fillText("12:30", tableMarginX + colWidth * 0.9, mCenterY + 14*scale);
+            
+            // Evening sidebar background
+            const eveningBg = hexToRgba(eveningBgColorInput.value, parseFloat(eveningOpacityInput.value));
+            ctx.fillStyle = eveningBg;
+            ctx.fillRect(tableMarginX, currentY + dateRowHeight + shiftRowHeight, colWidth, shiftRowHeight);
+            
+            // Evening sidebar text
+            const eCenterY = currentY + dateRowHeight + shiftRowHeight*1.5;
+            ctx.fillStyle = eveningTextColorInput.value;
+            ctx.textAlign = "left";
+            ctx.font = `bold ${35 * scale}px 'Microsoft JhengHei'`;
+            ctx.fillText("晚", tableMarginX + colWidth * 0.1, eCenterY);
+            
+            ctx.textAlign = "right";
+            ctx.font = `${22 * scale}px 'Arial'`;
+            ctx.fillText("04:30", tableMarginX + colWidth * 0.9, eCenterY - 14*scale);
+            ctx.fillText("09:00", tableMarginX + colWidth * 0.9, eCenterY + 14*scale);
+
+            // Draw vertical column separators
+            for (let i = 1; i <= 7; i++) {
+                const cx = tableMarginX + i * colWidth;
+                ctx.beginPath();
+                ctx.moveTo(cx, currentY);
+                ctx.lineTo(cx, currentY + blockHeight);
+                ctx.stroke();
+            }
+
+            // Draw left border of block
+            ctx.beginPath();
+            ctx.moveTo(tableMarginX, currentY);
+            ctx.lineTo(tableMarginX, currentY + blockHeight);
+            ctx.stroke();
+
+            // Fill Dates and Shifts
+            let firstDayIdx = week[0].dayOfWeek;
+            
+            week.forEach((dayData) => {
+                const colIdx = dayData.dayOfWeek;
+                const cellX = tableMarginX + colIdx * colWidth;
+                
+                // Draw Date
+                ctx.fillStyle = "#333333";
+                ctx.font = `${30 * scale}px 'Arial'`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(`${month}/${dayData.day}`, cellX + colWidth / 2, currentY + dateRowHeight / 2);
+
+                // Draw Morning Shift
+                drawShiftText(ctx, dayData.m, cellX + colWidth / 2, currentY + dateRowHeight + shiftRowHeight / 2, scale, colorLiu, colorHsiao);
+                
+                // Draw Evening Shift
+                drawShiftText(ctx, dayData.e, cellX + colWidth / 2, currentY + dateRowHeight + shiftRowHeight * 1.5, scale, colorLiu, colorHsiao);
+            });
+
+            currentY += blockHeight;
+        });
+
+        // --- Add PRP Text ---
+        ctx.fillStyle = "#4a7c59"; // Match dark green template line color
+        ctx.font = `bold ${36 * scale}px 'Microsoft JhengHei'`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        // Position below the table (currentY is exactly the bottom of the table)
+        ctx.fillText("PRP血小板注射 請提前來電預約 04-23288521", w / 2, currentY + 50 * scale);
+
+        // Update preview image
+        try {
+            preview.src = canvas.toDataURL('image/png');
+        } catch (e) {
+            console.warn("Canvas is tainted, cannot update preview image directly. This is expected if template.png was loaded via file:// protocol. The canvas itself has been updated.", e);
+            // We can't set the preview img src, but the canvas is there. Let's make the canvas visible as a fallback so the user can still see the preview.
+            canvas.style.display = "block";
+            canvas.style.width = "100%";
+            canvas.style.height = "auto";
+            preview.style.display = "none";
+            
+            // Show manual upload fallback to allow downloading
+            document.getElementById('manual-upload-wrapper').style.display = 'block';
+        }
+    }
+
+    function drawShiftText(ctx, text, x, y, scale, colorLiu, colorHsiao) {
+        if (!text || text === "") return;
+        
+        ctx.textBaseline = "middle"; // Perfect vertical centering
+        ctx.textAlign = "center";    // Perfect horizontal centering
+
+        if (text === "劉") {
+            ctx.fillStyle = colorLiu;
+            ctx.font = `bold ${50 * scale}px 'Microsoft JhengHei'`;
+        } else if (text === "蕭") {
+            ctx.fillStyle = colorHsiao;
+            ctx.font = `bold ${50 * scale}px 'Microsoft JhengHei'`;
+        } else {
+            ctx.fillStyle = "#666666";
+            ctx.font = `bold ${35 * scale}px 'Microsoft JhengHei'`;
+        }
+        ctx.fillText(text, x, y); // Removed manual Y offset
+    }
+
+    function downloadImage() {
+        const canvas = document.getElementById('out-canvas');
+        try {
+            const dataURL = canvas.toDataURL('image/png');
+            const a = document.createElement('a');
+            a.href = dataURL;
+            a.download = `${yearSelect.value}年${monthSelect.value}月門診表.png`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        } catch (e) {
+            alert("下載失敗，請檢查瀏覽器設定。");
+        }
+    }
+
+    // Initialize schedule
+    if (!restoreSavedScheduleIfAvailable()) {
+        if (scheduleData.length > 0) {
+            renderEditor();
+        } else {
+            generateScheduleData();
+        }
+    }
+</script>
+</body>
+</html>

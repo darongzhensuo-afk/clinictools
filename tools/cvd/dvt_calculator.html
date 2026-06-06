@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Wells' Criteria 深部靜脈栓塞 (DVT) 臨床機率評估工具，整合年齡調整 D-dimer 排除標準與診斷決策流程。">
+    <title>DVT 臨床評估與 Wells 指引</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --success: #27ae60;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+            --bg: #f4f7f6;
+            --card-bg: #ffffff;
+            --border: #e2e8f0;
+            --text-muted: #718096;
+            --accent-gradient: linear-gradient(135deg, #3498db 0%, #2c3e50 100%);
+        }
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", 'Segoe UI', sans-serif;
+            background-color: var(--bg);
+            margin: 0; padding: 20px;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 860px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+        .back-link { display: inline-block; margin-bottom: 20px; text-decoration: none; color: var(--secondary); font-size: 0.9rem; }
+        .back-link:hover { text-decoration: underline; }
+
+        h1 {
+            color: var(--primary);
+            text-align: center;
+            border-bottom: 3px solid var(--secondary);
+            padding-bottom: 12px;
+            margin-bottom: 8px;
+            font-size: 1.5rem;
+        }
+        .subtitle {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            margin-bottom: 28px;
+        }
+
+        /* ===== Section Styles ===== */
+        .section {
+            margin-bottom: 24px;
+            padding: 18px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: #fafbfc;
+        }
+        .section-title {
+            font-weight: bold;
+            font-size: 1.05rem;
+            margin-bottom: 14px;
+            color: var(--secondary);
+            border-left: 4px solid var(--secondary);
+            padding-left: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .section-title .score-badge {
+            margin-left: auto;
+            background: var(--secondary);
+            color: white;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        /* ===== Check Items ===== */
+        .check-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            padding: 8px 10px;
+            border-radius: 8px;
+            transition: background 0.15s ease;
+            border: 1px solid transparent;
+        }
+        .check-item:hover {
+            background: #edf2f7;
+        }
+        .check-item.checked-active {
+            background: #ebf8ff;
+            border-color: #bee3f8;
+        }
+        .check-item.checked-deduct {
+            background: #fff5f5;
+            border-color: #fed7d7;
+        }
+        .check-item input[type="checkbox"] {
+            width: 20px; height: 20px; cursor: pointer;
+            margin-top: 2px;
+            flex-shrink: 0;
+            accent-color: var(--secondary);
+        }
+        .check-label {
+            flex: 1;
+        }
+        .check-label .label-main {
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: #2d3748;
+        }
+        .check-label .label-detail {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+        .check-item .point-tag {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 10px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+        .point-plus { background: #c6f6d5; color: #276749; }
+        .point-minus { background: #fed7d7; color: #9b2c2c; }
+
+        /* ===== D-dimer Input Area ===== */
+        .ddimer-section {
+            margin-bottom: 24px;
+            padding: 18px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: #fafbfc;
+        }
+        .input-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-top: 10px;
+        }
+        .form-group label {
+            display: block; font-size: 0.88rem; margin-bottom: 5px; font-weight: bold; color: #4a5568;
+        }
+        .form-group label small { font-weight: normal; color: var(--text-muted); }
+        input[type="number"] {
+            width: 100%; padding: 10px; border: 1px solid #cbd5e0; border-radius: 6px; box-sizing: border-box;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+        input[type="number"]:focus {
+            outline: none;
+            border-color: var(--secondary);
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15);
+        }
+        .ddimer-threshold-info {
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #fffff0;
+            border: 1px solid #fefcbf;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: #744210;
+        }
+        .ddimer-threshold-info strong { color: #975a16; }
+
+        /* ===== Calculate Button ===== */
+        .calc-btn {
+            width: 100%;
+            padding: 15px;
+            background: var(--accent-gradient);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+            letter-spacing: 0.5px;
+        }
+        .calc-btn:hover { opacity: 0.92; }
+        .calc-btn:active { transform: scale(0.99); }
+
+        /* ===== Result Area ===== */
+        .result-box {
+            margin-top: 28px;
+            display: none;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid var(--border);
+        }
+        .result-header-bar {
+            padding: 20px 24px;
+            text-align: center;
+            color: white;
+            transition: background 0.3s;
+        }
+        .result-header-bar.risk-low { background: linear-gradient(135deg, #38a169, #48bb78); }
+        .result-header-bar.risk-moderate { background: linear-gradient(135deg, #d69e2e, #ecc94b); color: #744210; }
+        .result-header-bar.risk-high { background: linear-gradient(135deg, #e53e3e, #fc8181); }
+        .result-score {
+            font-size: 2.8rem;
+            font-weight: 800;
+            line-height: 1.1;
+        }
+        .result-label {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-top: 4px;
+            letter-spacing: 0.5px;
+        }
+        .result-sublabel {
+            font-size: 0.85rem;
+            margin-top: 4px;
+            opacity: 0.85;
+        }
+
+        /* Two-tier and Three-tier badges */
+        .tier-badges {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .tier-badge {
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border: 1px solid rgba(255,255,255,0.4);
+        }
+        .tier-badge.active { background: rgba(255,255,255,0.3); }
+        .tier-badge.inactive { opacity: 0.5; }
+
+        .result-body {
+            padding: 24px;
+            background: #fff;
+        }
+
+        /* ===== Decision Pathway ===== */
+        .pathway {
+            margin-bottom: 24px;
+        }
+        .pathway-title {
+            font-weight: 700;
+            font-size: 1rem;
+            color: var(--primary);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .pathway-steps {
+            display: flex;
+            align-items: stretch;
+            gap: 0;
+            flex-wrap: wrap;
+        }
+        .pathway-step {
+            flex: 1;
+            min-width: 140px;
+            padding: 14px 12px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 0.82rem;
+            line-height: 1.4;
+            position: relative;
+            border: 2px solid #e2e8f0;
+            background: #f7fafc;
+            color: #718096;
+            transition: all 0.3s ease;
+        }
+        .pathway-step.active {
+            background: #ebf8ff;
+            border-color: #90cdf4;
+            color: #2b6cb0;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(49,130,206,0.12);
+        }
+        .pathway-step.success {
+            background: #f0fff4;
+            border-color: #9ae6b4;
+            color: #276749;
+            font-weight: 600;
+        }
+        .pathway-step.danger {
+            background: #fff5f5;
+            border-color: #feb2b2;
+            color: #9b2c2c;
+            font-weight: 600;
+        }
+        .pathway-step .step-icon {
+            font-size: 1.4rem;
+            display: block;
+            margin-bottom: 4px;
+        }
+        .pathway-arrow {
+            display: flex;
+            align-items: center;
+            font-size: 1.2rem;
+            color: #cbd5e0;
+            padding: 0 4px;
+            flex-shrink: 0;
+        }
+        .pathway-arrow.active-arrow { color: var(--secondary); font-weight: bold; }
+
+        /* ===== Clinical Notes ===== */
+        .clinical-notes {
+            padding: 16px;
+            background: #f0f7ff;
+            border-left: 5px solid var(--secondary);
+            border-radius: 0 8px 8px 0;
+            margin-bottom: 20px;
+        }
+        .clinical-notes h4 {
+            margin: 0 0 10px 0;
+            color: var(--primary);
+            font-size: 0.95rem;
+        }
+        .clinical-notes ul {
+            margin: 0; padding-left: 20px;
+        }
+        .clinical-notes li {
+            margin-bottom: 8px;
+            font-size: 0.88rem;
+            color: #4a5568;
+        }
+
+        /* ===== Copy Section ===== */
+        .copy-section {
+            margin-top: 20px;
+            padding: 16px;
+            background: #fdfdfd;
+            border: 1px dashed var(--secondary);
+            border-radius: 10px;
+            text-align: center;
+        }
+        .copy-section .copy-hint {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        .copy-btn {
+            background: var(--secondary);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .copy-btn:hover { background: #2980b9; }
+        .copy-btn:active { transform: scale(0.97); }
+        .copy-btn.success { background: var(--success); }
+        #soap-note { display: none; }
+
+        /* ===== Evidence Footer ===== */
+        .evidence-footer {
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+        .evidence-footer strong { color: #4a5568; }
+
+        /* ===== Live Score Indicator ===== */
+        .live-score {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: var(--primary);
+            color: white;
+            text-align: center;
+            padding: 8px 16px;
+            border-radius: 0 0 10px 10px;
+            margin: -30px -30px 24px -30px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            transition: background 0.3s;
+        }
+        .live-score .score-num {
+            font-size: 1.3rem;
+            font-weight: 800;
+            background: rgba(255,255,255,0.2);
+            padding: 2px 14px;
+            border-radius: 8px;
+        }
+
+        /* ===== Responsive ===== */
+        @media (max-width: 600px) {
+            body { padding: 10px; }
+            .container { padding: 16px; }
+            .live-score { margin: -16px -16px 20px -16px; border-radius: 0 0 8px 8px; }
+            .input-row { grid-template-columns: 1fr; }
+            .pathway-steps { flex-direction: column; align-items: center; }
+            .pathway-arrow { transform: rotate(90deg); padding: 4px 0; }
+            h1 { font-size: 1.25rem; }
+            .result-score { font-size: 2.2rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <a href="../../index.html" class="back-link">← 返回主頁</a>
+
+    <!-- Live Score Bar -->
+    <div class="live-score" id="live-score-bar">
+        Wells Score: <span class="score-num" id="live-score-num">0</span>
+        <span id="live-score-label">DVT Unlikely (≦1)</span>
+    </div>
+
+    <h1>DVT 臨床機率評估 — Wells' Criteria</h1>
+    <p class="subtitle">Modified Wells' Criteria for Deep Vein Thrombosis ｜ 下肢深部靜脈栓塞臨床預測評估</p>
+
+    <!-- ===== Wells Criteria Checklist ===== -->
+    <div class="section">
+        <div class="section-title">
+            臨床指標勾選 (Clinical Criteria)
+            <span class="score-badge" id="criteria-count">0 / 10 項</span>
+        </div>
+
+        <label class="check-item" id="item-cancer">
+            <input type="checkbox" data-points="1" data-en="Active cancer" onchange="updateScore()">
+            <div class="check-label">
+                <div class="label-main">活躍性癌症 (Active Cancer)</div>
+                <div class="label-detail">目前接受治療中、6 個月內曾治療、或接受安寧緩和照護</div>
+            </div>
+            <span class="point-tag point-plus">+1</span>
+        </label>
+
+        <label class="check-item" id="item-paralysis">
+            <input type="checkbox" data-points="1" data-en="Paralysis, paresis, or recent plaster immobilization of the lower extremity" onchange="updateScore()">
+            <div class="check-label">
+                <div class="label-main">患側下肢癱瘓/輕癱/近期石膏固定</div>
+                <div class="label-detail">Paralysis, paresis, or recent plaster immobilization of the lower extremity</div>
+            </div>
+            <span class="point-tag point-plus">+1</span>
+        </label>
+
+        <label class="check-item" id="item-bedridden">
+            <input type="checkbox" data-points="1" data-en="Recently bedridden ≥3 days or major surgery within 12 weeks" onchange="updateScore()">
+            <div class="check-label">
+                <div class="label-main">近期臥床 ≧ 3 天 或 12 週內大手術</div>
+                <div class="label-detail">需全身或區域麻醉之大手術 (Major surgery requiring general/regional anesthesia within 12 weeks)</div>
+            </div>
+            <span class="point-tag point-plus">+1</span>
+        </label>
+
+        <label class="check-item" id="item-tenderness">
+            <input type="checkbox" data-points="1" data-en="Localized tenderness along the deep venous system" onchange="updateScore()">
+            <div class="check-label">
+                <div class="label-main">沿深部靜脈走向之局部壓痛</div>
+                <div class="label-detail">Localized tenderness along the distribution of the deep venous system</div>
+            </div>
+            <span class="point-tag point-plus">+1</span>
+        </label>
+
+        <label class="check-item" id="item-entire-leg">
+            <input type="checkbox" data-points="1" data-en="Entire leg swollen" onchange="updateScore()">
+            <div class="check-label">
+                <div class="label-main">整個下肢腫脹 (Entire Leg Swollen)</div>
+                <div class="label-detail">不僅限於小腿，整條腿均有明顯腫脹</div>
+            </div>
+            <span class="point-tag point-plus">+1</span>
+        </label>
+
+        <label class="check-item" id="item-calf">
+            <input type="checkbox" data-points="1" data-en="Calf swelling ≥3 cm larger than asymptomatic side" onchange="updateScore()">
+            <div class="check-label">
+                <div class="label-main">患側小腿圍比健側大 ≧ 3 cm</div>
+                <div class="label-detail">於脛骨粗隆下方 10 cm 處測量 (Measured 10 cm below tibial tuberosity)</div>
+            </div>
+            <span class="point-tag point-plus">+1</span>
+        </label>
+
+        <label class="check-item" id="item-pitting">
+            <input type="checkbox" data-points="1" data-en="Pitting edema confined to symptomatic leg" onchange="updateScore()">
+            <div class="check-label">
+                <div class="label-main">凹陷性水腫僅限患側 (Pitting Edema)</div>
+                <div class="label-detail">Pitting edema confined to the symptomatic leg</div>
+            </div>
+            <span class="point-tag point-plus">+1</span>
+        </label>
+
+        <label class="check-item" id="item-collateral">
+            <input type="checkbox" data-points="1" data-en="Collateral superficial veins (non-varicose)" onchange="updateScore()">
+            <div class="check-label">
+                <div class="label-main">非曲張之側支淺靜脈擴張</div>
+                <div class="label-detail">Collateral superficial veins (non-varicose)</div>
+            </div>
+            <span class="point-tag point-plus">+1</span>
+        </label>
+
+        <label class="check-item" id="item-prev-dvt">
+            <input type="checkbox" data-points="1" data-en="Previously documented DVT" onchange="updateScore()">
+            <div class="check-label">
+                <div class="label-main">既往經證實之 DVT 病史</div>
+                <div class="label-detail">Previously documented DVT</div>
+            </div>
+            <span class="point-tag point-plus">+1</span>
+        </label>
+
+        <div style="border-top: 1px dashed #cbd5e0; margin: 16px 0 12px;"></div>
+
+        <label class="check-item" id="item-alt-dx">
+            <input type="checkbox" data-points="-2" data-en="Alternative diagnosis at least as likely as DVT" onchange="updateScore()">
+            <div class="check-label">
+                <div class="label-main" style="color: #c53030;">有其他比 DVT 更可能或同樣可能的診斷</div>
+                <div class="label-detail">Alternative diagnosis at least as likely as DVT（例如：蜂窩性組織炎、表淺靜脈炎、肌肉拉傷、淋巴水腫、Baker's cyst 等）</div>
+            </div>
+            <span class="point-tag point-minus">−2</span>
+        </label>
+    </div>
+
+    <!-- ===== D-dimer & Age ===== -->
+    <div class="ddimer-section">
+        <div class="section-title">D-dimer 與年齡資訊 (選填，用於排除決策)</div>
+        <div class="input-row">
+            <div class="form-group">
+                <label>年齡 (Age) <small>用於年齡調整閾值計算</small></label>
+                <input type="number" id="age" value="50" min="18" max="120" oninput="updateDdimerThreshold()">
+            </div>
+            <div class="form-group">
+                <label>D-dimer 數值 <small>(ng/mL FEU, 選填)</small></label>
+                <input type="number" id="ddimer" placeholder="例如 480" min="0" step="1">
+            </div>
+        </div>
+        <div class="ddimer-threshold-info" id="ddimer-info">
+            ⚠️ 年齡調整排除閾值：<strong id="ddimer-threshold-display">500</strong> ng/mL (FEU)
+            <br>公式：≧50 歲以 Age × 10 計算，<50 歲固定為 500 (ADJUST-DVT study, <em>JAMA</em> 2026)
+        </div>
+    </div>
+
+    <!-- ===== Calculate ===== -->
+    <button class="calc-btn" onclick="evaluateWells()">🔍 評估 DVT 臨床機率與後續處置</button>
+
+    <!-- ===== Result ===== -->
+    <div class="result-box" id="result-box">
+        <div class="result-header-bar" id="result-header">
+            <div class="result-score" id="result-score">0</div>
+            <div class="result-label" id="result-label">計算中...</div>
+            <div class="result-sublabel" id="result-sublabel"></div>
+            <div class="tier-badges" id="tier-badges"></div>
+        </div>
+        <div class="result-body">
+
+            <!-- Decision Pathway -->
+            <div class="pathway">
+                <div class="pathway-title">📋 診斷決策流程 (Diagnostic Pathway)</div>
+                <div class="pathway-steps" id="pathway-steps">
+                    <div class="pathway-step" id="step-ptp">
+                        <span class="step-icon">📊</span>
+                        Wells Score<br>臨床機率評估
+                    </div>
+                    <div class="pathway-arrow" id="arrow1">▶</div>
+                    <div class="pathway-step" id="step-ddimer">
+                        <span class="step-icon">🧪</span>
+                        D-dimer<br>檢驗判讀
+                    </div>
+                    <div class="pathway-arrow" id="arrow2">▶</div>
+                    <div class="pathway-step" id="step-action">
+                        <span class="step-icon">🏥</span>
+                        後續處置<br>建議
+                    </div>
+                </div>
+            </div>
+
+            <!-- Clinical Recommendations -->
+            <div class="clinical-notes" id="clinical-notes">
+                <h4>🩺 臨床處置建議</h4>
+                <ul id="rec-list"></ul>
+            </div>
+
+            <!-- SOAP Note Copy -->
+            <div class="copy-section" id="copy-section">
+                <div class="copy-hint">可直接複製評估結果至病歷系統：</div>
+                <button class="copy-btn" id="copy-btn" onclick="copySOAP()">📋 一鍵複製 SOAP Note</button>
+                <textarea id="soap-note"></textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== Evidence ===== -->
+    <div class="evidence-footer">
+        <strong>參考文獻與實證基礎：</strong><br>
+        1. Wells PS, et al. <em>Evaluation of D-dimer in the diagnosis of suspected deep-vein thrombosis.</em> N Engl J Med. 2003;349:1227-1235.<br>
+        2. Defined the modified 10-item scoring system for DVT pretest probability.<br>
+        3. ASH 2018 Clinical Practice Guidelines on Diagnosis of VTE. Blood Adv. 2018;2(22):3226-3256.<br>
+        4. ADJUST-DVT Study. <em>Age-Adjusted D-dimer Cut-Off.</em> JAMA. 2026. (Age × 10 µg/L for patients ≥50).<br>
+        5. 本工具僅為臨床決策輔助，不能取代醫師臨床判斷。
+    </div>
+</div>
+
+<script>
+// ==========================================
+// Live Score Update (Real-time as checkboxes change)
+// ==========================================
+function updateScore() {
+    const checkboxes = document.querySelectorAll('.check-item input[type="checkbox"]');
+    let score = 0;
+    let checkedCount = 0;
+    checkboxes.forEach(cb => {
+        const pts = parseInt(cb.getAttribute('data-points'));
+        const item = cb.closest('.check-item');
+        if (cb.checked) {
+            score += pts;
+            checkedCount++;
+            item.classList.add(pts > 0 ? 'checked-active' : 'checked-deduct');
+            item.classList.remove(pts > 0 ? 'checked-deduct' : 'checked-active');
+        } else {
+            item.classList.remove('checked-active', 'checked-deduct');
+        }
+    });
+
+    // Update live score bar
+    document.getElementById('live-score-num').textContent = score;
+    const bar = document.getElementById('live-score-bar');
+    const label = document.getElementById('live-score-label');
+    if (score >= 3) {
+        label.textContent = 'DVT Likely — High (≧3)';
+        bar.style.background = '#e53e3e';
+    } else if (score >= 2) {
+        label.textContent = 'DVT Likely (≧2)';
+        bar.style.background = '#dd6b20';
+    } else {
+        label.textContent = 'DVT Unlikely (≦1)';
+        bar.style.background = '#2c3e50';
+    }
+
+    document.getElementById('criteria-count').textContent = checkedCount + ' / 10 項';
+}
+
+// ==========================================
+// D-dimer Threshold Calculator
+// ==========================================
+function updateDdimerThreshold() {
+    const age = parseInt(document.getElementById('age').value) || 50;
+    const threshold = age >= 50 ? age * 10 : 500;
+    document.getElementById('ddimer-threshold-display').textContent = threshold;
+}
+// Initialize
+updateDdimerThreshold();
+
+// ==========================================
+// Main Evaluation Function
+// ==========================================
+function evaluateWells() {
+    const checkboxes = document.querySelectorAll('.check-item input[type="checkbox"]');
+    let score = 0;
+    let checkedItems = [];
+    checkboxes.forEach(cb => {
+        const pts = parseInt(cb.getAttribute('data-points'));
+        if (cb.checked) {
+            score += pts;
+            const enLabel = cb.getAttribute('data-en') || cb.closest('.check-item').querySelector('.label-main').textContent;
+            checkedItems.push({ label: enLabel, points: pts });
+        }
+    });
+
+    const age = parseInt(document.getElementById('age').value) || 50;
+    const ddimerVal = parseFloat(document.getElementById('ddimer').value);
+    const hasDdimer = !isNaN(ddimerVal) && ddimerVal >= 0;
+    const ddimerThreshold = age >= 50 ? age * 10 : 500;
+    const ddimerNeg = hasDdimer && ddimerVal < ddimerThreshold;
+    const ddimerPos = hasDdimer && ddimerVal >= ddimerThreshold;
+
+    // --- Risk Classification ---
+    // Two-tier
+    const twoTier = score >= 2 ? 'DVT Likely' : 'DVT Unlikely';
+    // Three-tier
+    let threeTier = '';
+    if (score <= 0) threeTier = 'Low';
+    else if (score <= 2) threeTier = 'Moderate';
+    else threeTier = 'High';
+
+    // --- Display Result Header ---
+    const resultBox = document.getElementById('result-box');
+    const resultHeader = document.getElementById('result-header');
+    const resultScore = document.getElementById('result-score');
+    const resultLabel = document.getElementById('result-label');
+    const resultSublabel = document.getElementById('result-sublabel');
+    resultBox.style.display = 'block';
+    resultScore.textContent = score + ' 分';
+
+    if (twoTier === 'DVT Likely') {
+        resultHeader.className = 'result-header-bar risk-high';
+        resultLabel.textContent = '⚠️ DVT Likely — 建議直接安排超音波';
+        resultSublabel.textContent = '兩級模型: DVT Likely (≧2分) ｜ 三級模型: ' + threeTier;
+    } else {
+        if (threeTier === 'Low') {
+            resultHeader.className = 'result-header-bar risk-low';
+        } else {
+            resultHeader.className = 'result-header-bar risk-moderate';
+        }
+        resultLabel.textContent = '✅ DVT Unlikely — 建議先檢測 D-dimer';
+        resultSublabel.textContent = '兩級模型: DVT Unlikely (≦1分) ｜ 三級模型: ' + threeTier;
+    }
+
+    // Tier badges
+    const tierBadges = document.getElementById('tier-badges');
+    tierBadges.innerHTML = `
+        <span class="tier-badge ${twoTier === 'DVT Unlikely' ? 'active' : 'inactive'}">Two-tier: DVT Unlikely</span>
+        <span class="tier-badge ${twoTier === 'DVT Likely' ? 'active' : 'inactive'}">Two-tier: DVT Likely</span>
+        <span class="tier-badge ${threeTier === 'Low' ? 'active' : 'inactive'}">Three-tier: Low</span>
+        <span class="tier-badge ${threeTier === 'Moderate' ? 'active' : 'inactive'}">Three-tier: Moderate</span>
+        <span class="tier-badge ${threeTier === 'High' ? 'active' : 'inactive'}">Three-tier: High</span>
+    `;
+
+    // --- Decision Pathway ---
+    const stepPtp = document.getElementById('step-ptp');
+    const stepDdimer = document.getElementById('step-ddimer');
+    const stepAction = document.getElementById('step-action');
+    const arrow1 = document.getElementById('arrow1');
+    const arrow2 = document.getElementById('arrow2');
+
+    // Reset
+    [stepPtp, stepDdimer, stepAction].forEach(s => s.className = 'pathway-step');
+    [arrow1, arrow2].forEach(a => a.className = 'pathway-arrow');
+
+    stepPtp.classList.add('active');
+    arrow1.classList.add('active-arrow');
+
+    if (twoTier === 'DVT Likely') {
+        // Skip D-dimer, go to CUS directly
+        stepDdimer.innerHTML = '<span class="step-icon">⏩</span>D-dimer<br><strong>略過</strong>';
+        stepDdimer.classList.add('active');
+        arrow2.classList.add('active-arrow');
+        stepAction.innerHTML = '<span class="step-icon">🔊</span>建議安排<br><strong>壓力超音波 (CUS)</strong>';
+        stepAction.classList.add('danger');
+    } else {
+        // DVT Unlikely path
+        if (hasDdimer) {
+            arrow2.classList.add('active-arrow');
+            if (ddimerNeg) {
+                stepDdimer.innerHTML = `<span class="step-icon">✅</span>D-dimer: ${ddimerVal}<br><strong>陰性 (< ${ddimerThreshold})</strong>`;
+                stepDdimer.classList.add('success');
+                stepAction.innerHTML = '<span class="step-icon">🎉</span><strong>DVT 排除</strong><br>不需影像檢查';
+                stepAction.classList.add('success');
+            } else {
+                stepDdimer.innerHTML = `<span class="step-icon">⚠️</span>D-dimer: ${ddimerVal}<br><strong>陽性 (≧ ${ddimerThreshold})</strong>`;
+                stepDdimer.classList.add('danger');
+                stepAction.innerHTML = '<span class="step-icon">🔊</span>建議安排<br><strong>壓力超音波 (CUS)</strong>';
+                stepAction.classList.add('danger');
+            }
+        } else {
+            stepDdimer.innerHTML = '<span class="step-icon">🧪</span>D-dimer<br><strong>待檢驗</strong>';
+            stepDdimer.classList.add('active');
+            stepAction.innerHTML = `<span class="step-icon">📋</span>排除閾值:<br><strong>${ddimerThreshold} ng/mL</strong>`;
+        }
+    }
+
+    // --- Clinical Recommendations ---
+    const recList = document.getElementById('rec-list');
+    let recs = [];
+    if (twoTier === 'DVT Likely') {
+        recs.push('<strong>DVT 臨床機率高 (Wells ≧ 2)：</strong>依 ASH 2018 指引，建議直接安排近端壓力超音波 (Proximal CUS) 確認診斷，不需等待 D-dimer 結果。');
+        recs.push('若超音波為陽性：啟動抗凝血治療 (Anticoagulation)，後續轉介血管外科或血液科評估。');
+        recs.push('若超音波為陰性但臨床仍高度懷疑：考慮 1 週後重複超音波，或進行全腿超音波/CT Venography。');
+    } else {
+        if (hasDdimer && ddimerNeg) {
+            recs.push(`<strong>DVT 排除：</strong>Wells Score ≦ 1 (DVT Unlikely) 且 D-dimer 陰性 (${ddimerVal} < ${ddimerThreshold} ng/mL)。依實證指引可安全排除 DVT，不需安排影像檢查。`);
+            recs.push('請衛教病患若症狀惡化或出現新的腫脹/疼痛，需再次就醫評估。');
+        } else if (hasDdimer && ddimerPos) {
+            recs.push(`<strong>D-dimer 陽性 (${ddimerVal} ≧ ${ddimerThreshold} ng/mL)：</strong>雖然 Wells Score ≦ 1，但 D-dimer 高於年齡調整閾值，建議安排近端壓力超音波 (CUS) 進一步排除 DVT。`);
+            recs.push('D-dimer 可能因發炎、感染、手術後、懷孕、癌症等因素升高，須結合臨床判斷。');
+        } else {
+            recs.push(`<strong>DVT 臨床機率低 (Wells ≦ 1)：</strong>建議先安排 D-dimer 檢測。年齡調整排除閾值為 <strong>${ddimerThreshold} ng/mL</strong> (FEU)。`);
+            recs.push('若 D-dimer 為陰性（低於閾值）：可安全排除 DVT。');
+            recs.push('若 D-dimer 為陽性（高於閾值）：應安排近端壓力超音波 (CUS)。');
+        }
+    }
+
+    // Add general reminders
+    recs.push(`<span style="color:#e67e22;"><strong>⚠ 注意：</strong>Wells' Criteria 對住院患者、孕婦、復發性 DVT 的準確度較低，應結合臨床判斷。若臨床高度懷疑，無論評分高低均應進一步檢查。</span>`);
+
+    recList.innerHTML = recs.map(r => `<li>${r}</li>`).join('');
+
+    // --- SOAP Note ---
+    let soap = `[DVT Assessment - Wells' Criteria]\n`;
+    soap += `Date: ${new Date().toISOString().slice(0, 10)}\n\n`;
+    soap += `Subjective:\n`;
+    soap += `- Pt presents with symptoms concerning for lower extremity DVT.\n\n`;
+    soap += `Objective:\n`;
+    soap += `- Wells Score: ${score} points\n`;
+    checkedItems.forEach(item => {
+        soap += `  • ${item.label} (${item.points > 0 ? '+' : ''}${item.points})\n`;
+    });
+    soap += `- Age: ${age}\n`;
+    if (hasDdimer) {
+        soap += `- D-dimer: ${ddimerVal} ng/mL (FEU), threshold: ${ddimerThreshold} ng/mL\n`;
+    }
+    soap += `\nAssessment:\n`;
+    soap += `- Wells Score ${score}: ${twoTier} (Two-tier), ${threeTier} risk (Three-tier).\n`;
+    if (twoTier === 'DVT Likely') {
+        soap += `- Clinical probability: HIGH. Imaging recommended regardless of D-dimer.\n`;
+    } else {
+        if (hasDdimer && ddimerNeg) {
+            soap += `- D-dimer negative (below age-adjusted threshold). DVT effectively ruled out.\n`;
+        } else if (hasDdimer && ddimerPos) {
+            soap += `- D-dimer positive (above age-adjusted threshold). Imaging recommended.\n`;
+        } else {
+            soap += `- Clinical probability: LOW. D-dimer testing recommended (threshold: ${ddimerThreshold} ng/mL).\n`;
+        }
+    }
+    soap += `\nPlan:\n`;
+    if (twoTier === 'DVT Likely') {
+        soap += `- Arrange proximal compression ultrasonography (CUS) of the lower extremity.\n`;
+        soap += `- If CUS positive: initiate anticoagulation and refer to specialist.\n`;
+    } else if (hasDdimer && ddimerNeg) {
+        soap += `- DVT ruled out. No imaging required.\n`;
+        soap += `- Patient educated on return precautions (worsening swelling, pain, dyspnea).\n`;
+    } else if (hasDdimer && ddimerPos) {
+        soap += `- Arrange proximal CUS to exclude DVT.\n`;
+    } else {
+        soap += `- Order D-dimer (high-sensitivity, FEU).\n`;
+        soap += `- If negative (< ${ddimerThreshold} ng/mL): DVT ruled out.\n`;
+        soap += `- If positive (≥ ${ddimerThreshold} ng/mL): arrange proximal CUS.\n`;
+    }
+    document.getElementById('soap-note').value = soap;
+
+    // Scroll to result
+    resultBox.scrollIntoView({ behavior: 'smooth' });
+}
+
+// ==========================================
+// Copy SOAP Note
+// ==========================================
+function copySOAP() {
+    const textarea = document.getElementById('soap-note');
+    navigator.clipboard.writeText(textarea.value).then(() => {
+        const btn = document.getElementById('copy-btn');
+        const orig = btn.textContent;
+        btn.textContent = '✅ 已複製！';
+        btn.classList.add('success');
+        setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.remove('success');
+        }, 2000);
+    });
+}
+</script>
+
+</body>
+</html>
