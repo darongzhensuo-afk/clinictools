@@ -1,22 +1,68 @@
-# 排除大型安裝檔
-vscode_installer.exe
+# ==========================================
+# 系統與 IDE 設定 (System & IDEs)
+# ==========================================
+.vscode/
+.idea/
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+.DS_Store
 
-# 排除 Python 打包產生的暫存與輸出
+# ==========================================
+# AI 工具與 CLI 暫存 (AI Tools & CLI Cache)
+# ==========================================
+.antigravitycli/
+.gemini/
+
+# ==========================================
+# Python 編譯、套件與虛擬環境 (Python)
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.spec
 build/
 dist/
-*.spec
-__pycache__/
+venv/
+.venv/
+env/
+ENV/
+.pytest_cache/
+.mypy_cache/
 
-# 排除 IDE 設定
-.vscode/
-
-# 排除 HPA 離線版與資料庫 (大型檔案)
+# ==========================================
+# 專案特定大型檔案與資料庫 (Project Large Files & DB)
+# ==========================================
+vscode_installer.exe
 hpa_health_risk/
 nhriDB/
 
-# 排除本地 log
+# ==========================================
+# 螢幕錄影多媒體輸出與暫存 (Screen Recorder Outputs)
+# ==========================================
+temp_raw_video.mp4
+*.mp4
+*.avi
+*.wav
+
+# ==========================================
+# 排班表與輔助工具暫存檔案 (Schedule & Helper App Caches)
+# ==========================================
+commands.json
+/Clinic_hours/*.png
+!/Clinic_hours/template.png
+
+# ==========================================
+# 日誌檔案 (Logs)
+# ==========================================
 *.log
 
-# 排除 Antigravity 暫存
-.antigravitycli/
-.gemini/
+# ==========================================
+# 獨立專案忽略 (Separate Projects)
+# ==========================================
+color-sudoku/
+
+
