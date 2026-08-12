@@ -361,6 +361,7 @@
             transform: translateY(-4px);
             box-shadow: var(--card-hover-shadow);
             border-color: var(--card-hover-border);
+            z-index: 110;
         }
 
         .tool-card:hover::before {
@@ -458,29 +459,7 @@
             }
         }
 
-        .category-section {
-            animation: fadeSlideUp 0.4s ease-out both;
-        }
 
-        .category-section:nth-child(1) {
-            animation-delay: 0.05s;
-        }
-
-        .category-section:nth-child(2) {
-            animation-delay: 0.1s;
-        }
-
-        .category-section:nth-child(3) {
-            animation-delay: 0.15s;
-        }
-
-        .category-section:nth-child(4) {
-            animation-delay: 0.2s;
-        }
-
-        .category-section:nth-child(5) {
-            animation-delay: 0.25s;
-        }
 
         .tool-card {
             animation: fadeSlideUp 0.35s ease-out both;
@@ -583,11 +562,11 @@
 
     <main class="main-container">
 
-        <!-- ===== 1. 診所行政與排班 ===== -->
+        <!-- ===== 1. 診所行政與病歷工具 ===== -->
         <section class="category-section cat-ops">
             <div class="category-header">
                 <div class="category-icon">🗓️</div>
-                <h2>診所行政與排班</h2>
+                <h2>診所行政與病歷工具</h2>
             </div>
             <div class="card-grid">
                 <a href="Clinic_hours/schedule_generator/index.html" class="tool-card" id="card-schedule">
@@ -595,6 +574,13 @@
                     <span class="status-badge">最後更新: 2026/05/16</span>
                     <div class="tooltip-content">
                         大容診所門診班表編輯器。支援醫師排班管理、月份切換、人力時數統計、背景底圖匯入及 PNG 門診表影像輸出。
+                    </div>
+                </a>
+                <a href="tools/PRP record/PRP_Medical_Record_Generator.html" class="tool-card" id="card-prp">
+                    <h3>PRP 病歷自動生成系統</h3>
+                    <span class="status-badge">最後更新: 2026/06/19</span>
+                    <div class="tooltip-content">
+                        大容診所內部專用。再生醫學病歷標準化工具，支援超音波導引、注射部位、劑量選擇，一鍵生成英文 SOAP 病歷。
                     </div>
                 </a>
             </div>
@@ -609,7 +595,7 @@
             <div class="card-grid">
                 <a href="tools/cvd/cvd_calculator.html" class="tool-card" id="card-cvd">
                     <h3>CVD 風險計算器</h3>
-                    <span class="status-badge">最後更新: 2026/05/08</span>
+                    <span class="status-badge">最後更新: 2026/08/12</span>
                     <div class="tooltip-content">
                         包含 TwCCCC (2023) 與 ASCVD (2013 PCE) 計算。整合台灣 2024 最新心臟學會指引與血壓控制目標。
                     </div>
@@ -640,9 +626,9 @@
             <div class="card-grid">
                 <a href="tools/nhi/statin_reimbursement.html" class="tool-card" id="card-statin">
                     <h3>健保降血脂給付評估</h3>
-                    <span class="status-badge">最後更新: 2026/05/08</span>
+                    <span class="status-badge">最後更新: 2026/08/12</span>
                     <div class="tooltip-content">
-                        自動判定健保給付 Statin 類藥物之起始門檻與治療目標。內建危險因子點檢表，精確符合 2021 健保規範。
+                        依健保署 115/7/28 公告、115/9/1 生效的新制，按 ASCVD 風險分級判定 LDL-C 給付門檻與治療目標，整合 TG 降脂藥物專用給付條件，並支援四項血脂任填三項自動推算。
                     </div>
                 </a>
                 <a href="tools/nhi/sglt2i_calculator.html" class="tool-card" id="card-sglt2i">
@@ -664,14 +650,14 @@
             <div class="card-grid">
                 <a href="tools/renal/egfr_calculator.html" class="tool-card" id="card-egfr">
                     <h3>腎功能 eGFR 計算器</h3>
-                    <span class="status-badge">最後更新: 2026/05/08</span>
+                    <span class="status-badge">最後更新: 2026/08/12</span>
                     <div class="tooltip-content">
                         提供 CKD-EPI (2021) 與 MDRD 雙公式計算，自動進行 CKD 分期並提供臨床處置建議。
                     </div>
                 </a>
                 <a href="tools/lipid/lipid_calculator.html" class="tool-card" id="card-lipid">
                     <h3>血脂自動換算</h3>
-                    <span class="status-badge">最後更新: 2026/05/09</span>
+                    <span class="status-badge">最後更新: 2026/08/12</span>
                     <div class="tooltip-content">
                         提供 TC, TG, HDL, LDL 任三項數值，自動依據 Friedewald 公式推算第四項，快速輔助臨床決策。
                     </div>
@@ -720,7 +706,7 @@
     </main>
 
     <div class="footer">
-        © 2026 大容診所 | 系統版本: 2.3.0
+        © 2026 大容診所 | 系統版本: 2.5.6
     </div>
 
     <script>

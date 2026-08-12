@@ -68,11 +68,11 @@
     <div class="grid">
         <div class="form-group">
             <label>血清肌酸酐 (Creatinine, mg/dL)</label>
-            <input type="number" id="creatinine" value="1.0" step="0.01">
+            <input type="number" id="creatinine" value="1.0" step="0.01" min="0.01" max="30">
         </div>
         <div class="form-group">
             <label>年齡 (Age)</label>
-            <input type="number" id="age" value="60">
+            <input type="number" id="age" value="60" min="1" max="120">
         </div>
         <div class="form-group">
             <label>性別 (Gender)</label>
@@ -85,7 +85,7 @@
             <label>計算公式</label>
             <select id="formula">
                 <option value="ckdepi">CKD-EPI (2021 版 - 推薦)</option>
-                <option value="mdrd">MDRD (傳統簡化版)</option>
+                <option value="mdrd">MDRD (IDMS 校正版)</option>
             </select>
         </div>
     </div>
@@ -114,11 +114,20 @@ function calculateGFR() {
     const gender = document.getElementById('gender').value;
     const formula = document.getElementById('formula').value;
 
+    if (!Number.isFinite(scr) || scr <= 0 || scr > 30) {
+        alert('請輸入有效的血清肌酸酐（0.01–30 mg/dL）。');
+        return;
+    }
+    if (!Number.isFinite(age) || age < 1 || age > 120) {
+        alert('請輸入有效的年齡（1–120 歲）。');
+        return;
+    }
+
     let egfr = 0;
 
     if (formula === 'mdrd') {
-        // MDRD simplified: 186 * (Scr^-1.154) * (Age^-0.203) * (0.742 if female)
-        egfr = 186 * Math.pow(scr, -1.154) * Math.pow(age, -0.203);
+        // MDRD 4-variable IDMS-traceable: 175 * (Scr^-1.154) * (Age^-0.203) * (0.742 if female)
+        egfr = 175 * Math.pow(scr, -1.154) * Math.pow(age, -0.203);
         if (gender === 'female') egfr *= 0.742;
     } else {
         // CKD-EPI 2021 (Race-free): Recommended by NKF/ASN
@@ -184,7 +193,7 @@ function displayResults(gfr) {
         <p style="font-size: 0.9rem; color: #666;">
             <strong>註記：</strong><br>
             1. 本工具採用的 CKD-EPI 2021 公式為目前國際推廣之「去種族化」版本。<br>
-            2. 計算結果僅供臨床參考，實際診斷應結合病患之尿液檢查（如微量白蛋白）及臨床病史。
+            2. 單次 eGFR 結果不能單獨診斷慢性腎臟病（CKD）；需結合尿液檢查（如微量白蛋白）、臨床病史及異常是否持續至少 3 個月。
         </p>
     `;
 

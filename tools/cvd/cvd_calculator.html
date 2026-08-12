@@ -72,19 +72,19 @@
         </div>
         <div class="form-group">
             <label>總膽固醇 (Total Chol, mg/dL) <small style="color:#666">(ASCVD 用)</small></label>
-            <input type="number" id="tc" value="200">
+            <input type="number" id="tc" value="200" min="1" max="1000">
         </div>
         <div class="form-group">
             <label>LDL 膽固醇 (mg/dL) <small style="color:#666">(TwCCCC 用)</small></label>
-            <input type="number" id="ldl" value="130">
+            <input type="number" id="ldl" value="130" min="0" max="1000">
         </div>
         <div class="form-group">
             <label>HDL 膽固醇 (mg/dL)</label>
-            <input type="number" id="hdl" value="50">
+            <input type="number" id="hdl" value="50" min="1" max="200">
         </div>
         <div class="form-group">
             <label>收縮壓 (Systolic BP, mmHg)</label>
-            <input type="number" id="sbp" value="135">
+            <input type="number" id="sbp" value="135" min="70" max="300">
         </div>
         <div class="form-group">
             <label>服用高血壓藥物 (On BP Meds)</label>
@@ -95,7 +95,7 @@
         </div>
         <div class="form-group">
             <label>BMI (kg/m²) <small style="color:#666">(TwCCCC 必填)</small></label>
-            <input type="number" id="bmi" value="25" step="0.1">
+            <input type="number" id="bmi" value="25" step="0.1" min="10" max="80">
         </div>
         <div class="form-group">
             <label>糖尿病 (Diabetes)</label>
@@ -151,6 +151,18 @@ function calculate() {
     const dm = parseInt(document.getElementById('dm').value);
     const smoker = parseInt(document.getElementById('smoker').value);
 
+    const inputErrors = [];
+    if (!Number.isFinite(age) || age < 35 || age > 79) inputErrors.push('年齡需介於 35–79 歲');
+    if (!Number.isFinite(tc) || tc <= 0 || tc > 1000) inputErrors.push('總膽固醇需介於 1–1000 mg/dL');
+    if (!Number.isFinite(ldl) || ldl < 0 || ldl > 1000) inputErrors.push('LDL-C 需介於 0–1000 mg/dL');
+    if (!Number.isFinite(hdl) || hdl <= 0 || hdl > 200) inputErrors.push('HDL-C 需介於 1–200 mg/dL');
+    if (!Number.isFinite(sbp) || sbp < 70 || sbp > 300) inputErrors.push('收縮壓需介於 70–300 mmHg');
+    if (!Number.isFinite(bmi) || bmi < 10 || bmi > 80) inputErrors.push('BMI 需介於 10–80 kg/m²');
+    if (inputErrors.length) {
+        alert('請修正輸入資料：\n' + inputErrors.join('\n'));
+        return;
+    }
+
     // 1. TwCCCC Calculation (Matched to Acta Cardiol Sin 2023;39:496)
     let twPoints = 0;
     
@@ -192,52 +204,65 @@ function calculate() {
     if (ldl >= 150) twPoints += 2;
     else if (ldl >= 90) twPoints += 1;
 
-    // TwCCCC Risk Mapping (Exact Categories from Image)
-    let twRiskLevel = "";
-    let twRiskPercent = "";
-    if (twPoints >= 20) {
-        twRiskLevel = "高風險 (High)";
-        twRiskPercent = "> 10%";
-    } else if (twPoints >= 18) {
-        twRiskLevel = "中風險 (Intermediate)";
-        twRiskPercent = "> 7%";
-    } else if (twPoints >= 15) {
-        twRiskLevel = "邊緣風險 (Borderline)";
-        twRiskPercent = "3-7%";
-    } else {
-        twRiskLevel = "低風險 (Low)";
-        twRiskPercent = "< 3%";
+    // TwCCCC excludes patients with diabetes; do not present a score as valid in that group.
+    let twRiskLevel = "不適用 (Diabetes excluded)";
+    let twRiskPercent = "不適用";
+    if (!dm) {
+        if (twPoints >= 20) {
+            twRiskLevel = "高風險 (High)";
+            twRiskPercent = "> 10%";
+        } else if (twPoints >= 18) {
+            twRiskLevel = "中風險 (Intermediate)";
+            twRiskPercent = "> 7%";
+        } else if (twPoints >= 15) {
+            twRiskLevel = "邊緣風險 (Borderline)";
+            twRiskPercent = "3-7%";
+        } else {
+            twRiskLevel = "低風險 (Low)";
+            twRiskPercent = "< 3%";
+        }
     }
 
-    // 2. ASCVD (Exact Pooled Cohort Equations - 2013 ACC/AHA)
-    const lnAge = Math.log(age);
-    const lnTC = Math.log(tc);
-    const lnHdl = Math.log(hdl);
-    const lnSbp = Math.log(sbp);
     const bpMeds = parseInt(document.getElementById('bp_meds').value);
-    
-    let sum = 0;
-    let s0 = 0;
-    let mean = 0;
+    // 2. ASCVD (Exact Pooled Cohort Equations - 2013 ACC/AHA; validated age range 40–79)
+    let usRisk = "不適用";
+    const ascvdOutOfRange = age < 40;
+    if (!ascvdOutOfRange) {
+        const lnAge = Math.log(age);
+        const lnTC = Math.log(tc);
+        const lnHdl = Math.log(hdl);
+        const lnSbp = Math.log(sbp);
+        let sum = 0;
+        let s0 = 0;
+        let mean = 0;
 
-    if (gender === 'male') {
-        sum = (12.344 * lnAge) + (11.853 * lnTC) + (-2.664 * lnAge * lnTC) + (-7.990 * lnHdl) + (1.769 * lnAge * lnHdl) + (bpMeds ? 1.797 * lnSbp : 1.764 * lnSbp) + (smoker ? 7.837 : 0) + (smoker ? -1.795 * lnAge : 0) + (dm ? 0.658 : 0);
-        s0 = 0.9144; mean = 61.18;
-    } else {
-        sum = (-29.799 * lnAge) + (4.884 * Math.pow(lnAge, 2)) + (13.540 * lnTC) + (-3.114 * lnAge * lnTC) + (-13.578 * lnHdl) + (3.149 * lnAge * lnHdl) + (bpMeds ? 2.019 * lnSbp : 1.957 * lnSbp) + (smoker ? 7.574 : 0) + (smoker ? -1.665 * lnAge : 0) + (dm ? 0.661 : 0);
-        s0 = 0.9665; mean = -29.18;
+        if (gender === 'male') {
+            sum = (12.344 * lnAge) + (11.853 * lnTC) + (-2.664 * lnAge * lnTC) + (-7.990 * lnHdl) + (1.769 * lnAge * lnHdl) + (bpMeds ? 1.797 * lnSbp : 1.764 * lnSbp) + (smoker ? 7.837 : 0) + (smoker ? -1.795 * lnAge : 0) + (dm ? 0.658 : 0);
+            s0 = 0.9144; mean = 61.18;
+        } else {
+            sum = (-29.799 * lnAge) + (4.884 * Math.pow(lnAge, 2)) + (13.540 * lnTC) + (-3.114 * lnAge * lnTC) + (-13.578 * lnHdl) + (3.149 * lnAge * lnHdl) + (bpMeds ? 2.019 * lnSbp : 1.957 * lnSbp) + (smoker ? 7.574 : 0) + (smoker ? -1.665 * lnAge : 0) + (dm ? 0.661 : 0);
+            s0 = 0.9665; mean = -29.18;
+        }
+        usRisk = ((1 - Math.pow(s0, Math.exp(sum - mean))) * 100).toFixed(1);
     }
-    let usRisk = ((1 - Math.pow(s0, Math.exp(sum - mean))) * 100).toFixed(1);
 
     // Display
     document.getElementById('results').style.display = 'block';
     document.getElementById('tw-risk').innerText = twRiskLevel;
-    document.getElementById('tw-points-display').innerText = twPoints + " (" + twRiskPercent + ")";
-    document.getElementById('us-risk').innerText = usRisk + "%";
+    document.getElementById('tw-points-display').innerText = dm ? "糖尿病患者不適用此模型" : twPoints + " (" + twRiskPercent + ")";
+    document.getElementById('us-risk').innerText = ascvdOutOfRange ? usRisk : usRisk + "%";
+    document.getElementById('tw-desc').innerText = dm
+        ? "糖尿病患者不適用 TwCCCC；請依糖尿病與整體心血管風險指引評估。"
+        : "適用於台灣族群。目前評分: " + twPoints;
+    document.getElementById('us-desc').innerText = ascvdOutOfRange
+        ? "ASCVD PCE 通常適用於 40–79 歲；35–39 歲不顯示模型風險。"
+        : "美國標準模型，台灣族群可能高估約 1.9 倍。";
 
     // Recommendations
     let rec = "<ul>";
-    rec += "<li style='color: #e67e22;'><strong>排除族群提醒：</strong> 若有早發性心肌梗塞家族史、家族性高膽固醇血症、腎絲球過濾率 < 60、自體免疫疾病、惡性疾病等，應直接控制危險因子。</li>";
+    rec += "<li style='color: #e67e22;'><strong>排除族群提醒：</strong> 若有糖尿病、早發性心肌梗塞家族史、家族性高膽固醇血症、腎絲球過濾率 < 60、自體免疫疾病、惡性疾病等，應直接控制危險因子。</li>";
+    if (dm) rec += "<li style='color: #c0392b;'><strong>TwCCCC 不適用：</strong> 糖尿病患者不應使用本頁 TwCCCC 分數解讀；請依糖尿病相關指引評估心血管風險與治療目標。</li>";
+    if (ascvdOutOfRange) rec += "<li style='color: #c0392b;'><strong>ASCVD 年齡限制：</strong> 目前年齡低於 40 歲，未顯示 ASCVD PCE 模型風險。</li>";
     
     if (sbp >= 130) {
         rec += "<li><strong>血壓管理：</strong> 您的血壓已達 130 mmHg。依據台灣指引，應啟動生活型態調整，並建議開始藥物治療以維持在 <130/80。</li>";

@@ -155,7 +155,7 @@
 
     <div class="formula-info">
         使用 Friedewald 公式: LDL = TC - HDL - (TG / 5) <br>
-        <small>* 此公式於 TG > 400 mg/dL 時準確度大幅下降。</small>
+        <small>* TG ≥ 400 mg/dL 時不建議使用 Friedewald 公式，請直接測定 LDL-C。</small>
     </div>
 
     <div class="actions">
@@ -178,21 +178,34 @@
         const values = {};
         let filledCount = 0;
         let missingId = null;
+        let invalidInput = null;
 
         inputs.forEach(input => {
             const val = parseFloat(input.value);
-            if (!isNaN(val) && input.value !== '') {
+            if (input.value !== '' && Number.isFinite(val) && val >= 0) {
                 values[input.id] = val;
                 filledCount++;
                 input.classList.remove('calculated');
+            } else if (input.value !== '') {
+                invalidInput = input.id;
             } else {
                 missingId = input.id;
             }
         });
 
+        if (invalidInput) {
+            alert('請輸入非負且有效的血脂數值。');
+            return;
+        }
+
         if (filledCount === 3) {
             const missingInput = document.getElementById(missingId);
             let result;
+
+            if (missingId !== 'tg' && values.tg >= 400) {
+                alert('TG ≥ 400 mg/dL 時不適用 Friedewald 公式，請直接測定 LDL-C。');
+                return;
+            }
 
             if (missingId === 'ldl') {
                 result = values.tc - values.hdl - (values.tg / 5);
@@ -204,9 +217,15 @@
                 result = (values.tc - values.hdl - values.ldl) * 5;
             }
 
-            if (!isNaN(result)) {
+            if (Number.isFinite(result) && result >= 0) {
+                if (missingId === 'tg' && result >= 400) {
+                    alert('反推 TG ≥ 400 mg/dL，不適用 Friedewald 公式，請直接測定 LDL-C。');
+                    return;
+                }
                 missingInput.value = Math.round(result * 10) / 10;
                 missingInput.classList.add('calculated');
+            } else {
+                alert('輸入的三項數值彼此不一致，無法得到有效的非負結果。');
             }
         } else if (filledCount === 4) {
             alert('四項數值已填滿，若要重新計算，請先清除其中一項。');

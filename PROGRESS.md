@@ -5,16 +5,17 @@
 | :--- | :--- | :--- | :--- |
 | **SGLT2i 健保給付評估** | 2026/05/08 | 整合 2025/03 擴大給付 (HF/CKD/DM) | `tools/nhi/sglt2i_calculator.html` |
 | **代謝/痛風風險評估** | 2026/05/08 | 2024 指引判定、藥物選擇與健保規範 | `tools/gout/gout_calculator.html` |
-| **CVD 風險計算器** | 2026/05/08 | TwCCCC (2023) & ASCVD 模型 | `tools/cvd/cvd_calculator.html` |
+| **CVD 風險計算器** | 2026/08/12 | TwCCCC (2023) & ASCVD 模型 | `tools/cvd/cvd_calculator.html` |
 | **健保降血脂給付評估** | 2026/05/08 | 2.6.1 規範、SOAP Note 一鍵複製 | `tools/nhi/statin_reimbursement.html` |
-| **腎功能 eGFR 計算器** | 2026/05/08 | CKD-EPI (2021) 與 MDRD 雙公式 | `tools/renal/egfr_calculator.html` |
+| **腎功能 eGFR 計算器** | 2026/08/12 | CKD-EPI (2021) 與 MDRD 雙公式 | `tools/renal/egfr_calculator.html` |
 | **10年慢性病風險評估** | 2026/05/11 | 國健署 10 年本土風險模型 (Cox 模型移植成功，100% 精準) | `tools/hpa/hpa_risk_calculator.html` |
 | **HPA 成人健檢摘要** | 2026/05/09 | 2025 新制 (30歲起、增項尿酸) 與風險預測模型 | `tools/hpa/adult_health_checkup_summary.md` |
-| **血脂自動換算** | 2026/05/09 | Friedewald 公式四項參數換算 (修正手動計算) | `tools/lipid/lipid_calculator.html` |
+| **血脂自動換算** | 2026/08/12 | Friedewald 公式四項參數換算 (修正手動計算) | `tools/lipid/lipid_calculator.html` |
 | **理想體重與 BMI 計算器** | 2026/05/11 | 依國健署標準計算 BMI、IBW 與健康體重範圍 | `tools/hpa/ibw_calculator.html` |
 | **每日飲水量計算機** | 2026/05/12 | 基於 NASEM/EFSA (30-35 mL/kg) 之實證模型 | `tools/hpa/water_calculator.html` |
 | **每日所需熱量 (TDEE)** | 2026/05/18 | 國健署 DRIs 第八版精確模式 (EER) 與臨床簡易模式 | `tools/hpa/calorie_calculator.html` |
 | **DVT 臨床評估與 Wells 指引** | 2026/06/06 | Modified Wells' Criteria (2003) 與年齡調整 D-dimer 排除標準 | `tools/cvd/dvt_calculator.html` |
+| **PRP 病歷自動生成系統** | 2026/06/19 | 再生醫學病歷標準化工具，支援超音波導引、注射部位、劑量選擇，一鍵生成英文 SOAP 病歷 | `tools/PRP record/PRP_Medical_Record_Generator.html` |
 
 ## 🧠 醫學邏輯與健保規範摘要 (Medical Logic)
 ### 1. 理想體重與 BMI (國健署標準)
@@ -36,26 +37,26 @@
 *   **CKD:** eGFR 25-60 且 UACR 200-5000 (需加入照護計畫)。
 *   **DM:** 需先用過 Metformin，不可併用健保給付之 GLP-1 RA (胰妥讚、易週糖)。
 
-### 3. 高尿酸血症與痛風 (2024 指引)
+### 4. 高尿酸血症與痛風 (2024 指引)
 *   **ULT 啟動:** 痛風石、關節受損、頻繁發作、或 CKD 3+ (sUA > 7.0)。
 *   **藥物選擇:** Febuxostat (CKD 第一線)、Allopurinol (基因篩檢)、Benzbromarone (結石禁忌)。
 
-### 4. 心血管風險與血脂 (2024 指引)
+### 5. 心血管風險與血脂 (2024 指引)
 *   **模型:** TwCCCC (本土) 與 ASCVD (PCE)。
 *   **降血脂:** 健保 2.6.1 規範 (2021)。
 
-### 5. 每日飲水量建議 (實證醫學)
+### 6. 每日飲水量建議 (實證醫學)
 *   **總水分需求:** 30–35 mL/kg (依活動量與環境溫度調整)。
 *   **水分來源:** 約 80% 來自飲品 (純水/茶/咖啡)，20% 來自食物。
 *   **臨床限制:** 心衰竭、CKD 需限水。
 
-### 6. DVT Wells' Criteria 與診斷路徑
+### 7. DVT Wells' Criteria 與診斷路徑
 *   **評分系統:** Modified Wells' Criteria (2003)，10 項臨床指標，每項 +1 分，「其他診斷更可能」-2 分。
 *   **兩級模型 (Two-tier, 臨床首選):** DVT Unlikely (≦ 1 分) / DVT Likely (≧ 2 分)。
 *   **D-dimer 年齡調整:** ≥50 歲：排除門檻 = Age × 10 ng/mL (FEU)；<50 歲：固定 500 ng/mL (ADJUST-DVT study, JAMA 2026)。
 *   **診斷流程:** DVT Unlikely + D-dimer 陰性 → 排除；DVT Likely → 直接安排壓力超音波 (CUS)。
 
-### 7. 腎功能與 eGFR 公式 (KDIGO 準則)
+### 8. 腎功能與 eGFR 公式 (KDIGO 準則)
 *   **CKD-EPI (2021 公式):** 去種族化 (Race-free) 國際推廣版本。
     *   女性 (Cr ≤ 0.7): $142 \times (Cr/0.7)^{-0.241} \times 0.9938^{年齡} \times [1.012 \text{ (如果是女性)}]$
     *   女性 (Cr > 0.7): $142 \times (Cr/0.7)^{-1.200} \times 0.9938^{年齡} \times [1.012 \text{ (如果是女性)}]$
@@ -70,11 +71,89 @@
     *   **G4:** eGFR 15-29 (重度下降)
     *   **G5:** eGFR < 15 (腎衰竭)
 
-### 8. 血脂換算 (Friedewald 公式)
+### 9. 血脂換算 (Friedewald 公式)
 *   **計算公式:** $LDL\text{-}C = TC - HDL\text{-}C - TG/5$ (在 TG < 400 mg/dL 時適用，若 TG ≥ 400 mg/dL 建議直接測定)。
+
+### 10. PRP (Platelet-Rich Plasma) 再生醫學病歷規範
+*   **製備標準 (Preparation Protocol):** 抽取自體全血 40 mL，經由二次離心 (Double-spin density-gradient) 技術，製備出高濃度血小板血漿。
+*   **注射部位與預設劑量 (Targets & Default Doses):**
+    *   **膝關節 (Knee Joint):**
+        *   關節腔內 (Intra-articular): 採前內 (Anterior medial) 與前外 (Anterior lateral) 雙路徑注射，每點 2.5 cc，單膝合計 5.0 cc。
+        *   內側副韌帶 (MCL): 2.5 cc。
+        *   鵝足肌腱 (Pes anserinus tendon): 2.5 cc。
+        *   髕骨韌帶 (Patellar tendon): 2.5 cc。
+    *   **肩關節 (Shoulder Joint):**
+        *   關節腔內 (Intra-articular): 經後側路徑 (Posterior approach)，2.5 cc。
+        *   旋轉肌袖/崗上肌肌腱 (Rotator cuff / Supraspinatus): 2.5 cc。
+        *   肱二頭肌長頭肌腱 (LHBT): 2.5 cc。
+        *   肩峰下/三角肌下自滑囊 (SASD bursa): 2.5 cc。
+    *   **肘關節 (Elbow Joint):**
+        *   伸腕共用肌腱 (CET / 網球肘): 2.5 cc。
+        *   屈腕共用肌腱 (CFT / 高爾夫球肘): 2.5 cc。
+        *   肘關節腔內 (Intra-articular): 經外側路徑 (Lateral approach)，2.5 cc。
+*   **術後衛教 (Post-procedure Instructions):**
+    *   注射後 2 週內應避免服用 NSAID 類消炎止痛藥，以維持自體生長因子的發炎修復反應。
+    *   48-72 小時內避免劇烈運動與重力負載。
+    *   若有局部腫脹或不適，可使用 Acetaminophen 緩解。
 
 
 ## 📜 開發歷史紀錄 (Development History)
+### 2026-08-12 (三項血脂自動推算 v2.5.6)
+- **自動推算:** 健保降血脂評估頁的 TC、TG、HDL-C、LDL-C 改為任填三項即可推算缺少的一項，沿用 Friedewald 公式並將推算欄位標示為黃色。
+- **安全限制:** TG ≥400 mg/dL 不進行 LDL-C 推算；推算結果為負值或不合理時拒絕計算。推算值僅供估算，並在結果與備註提醒健保申報仍應保留完整檢驗報告。
+- **給付提示:** 若以推算 LDL-C 達到 statin 門檻，結果會明確標示「LDL-C 為推算值，請以實測報告佐證」。
+- **版本:** 升級至 v2.5.6。
+
+### 2026-08-12 (TG 降脂藥物整合判定與代謝症候群提示 v2.5.5)
+- **TG 專用判定:** 在 `tools/nhi/statin_reimbursement.html` 同時整合 TG 降脂藥物給付判定，但與 LDL-C／statin 判定分開呈現，避免將 TG 誤當作 statin 起始門檻。
+- **TG 條件:** 支援心血管疾病／糖尿病之 TG≥200 且 TC/HDL-C>5 或 HDL-C<40、無心血管疾病之 3–6 個月非藥物治療前置條件，以及無心血管疾病 TG≥500 可並行治療；提供資料不足與治療目標提示。
+- **完整血脂輸入:** 新增 TG 輸入欄位，並將 TG 納入 SOAP Profile；TG 評估需要時提示補填 TC、HDL-C。
+- **代謝症候群:** 將健保新制五項組成（腰圍、血壓、空腹血糖、TG、HDL-C）及「符合至少 3 項」標準直接附在選項下方。
+- **官方依據:** [115/9/1 新制附件2](https://www.nhi.gov.tw/ch/dl-100842-f34d34af17374f04ae02e87f1ea8ac56-1.pdf)、[健保 2.6 現行給付規定](https://www.nhi.gov.tw/ch/dl-55676-3f0c34a22fda48cb95db47b4807637ab-1.pdf)。
+- **版本:** 升級至 v2.5.5。
+
+### 2026-08-12 (降血脂評估結果提示修正 v2.5.4)
+- **Bug 修正:** 修正未達 LDL-C 起始給付門檻時仍顯示「若未達標再給予中強度 statin」的誤導性備註。
+- **提示分流:** 未達門檻時改顯示目前不符合 statin 起始給付、持續生活型態調整及後續複檢；符合門檻時才顯示給藥前生活型態紀錄或藥物並行治療提示。
+- **版本:** 升級至 v2.5.4。
+
+### 2026-08-12 (健保降血脂給付新制更新 v2.5.3)
+- **官方規範更新:** 依健保署 115/7/28 公告「公告異動降血脂藥品支付價格及修訂其藥品給付規定」及附件2（自 115/9/1 生效），更新 `tools/nhi/statin_reimbursement.html` 的 2.6.1 評估邏輯。
+- **ASCVD 六級分層:** 新增極高風險（LDL-C ≥55）、非常高風險（≥70）、高風險（≥100）、中風險（≥115）、低風險（≥130）及 0 項危險因子（≥160）門檻；治療目標同步納入 non-HDL-C 次要目標值。
+- **風險定義:** 納入 MI 次數／近期 MI、多支冠狀動脈阻塞、ACS+糖尿病、PAD／頸動脈狹窄、缺血性中風／TIA、影像斑塊 ≥50%、糖尿病、CKD、CAC ≥400、代謝症候群與性別特異 HDL-C 門檻。
+- **臨床提示:** 依新制區分生活型態治療 3–6 個月與藥物並行治療，加入生效日前仍應採現行規定的警語與輸入驗證。
+- **官方來源:** [健保署公告](https://www.nhi.gov.tw/ch/cp-20300-7968a-3258-1.html)、[附件2 修訂對照表](https://www.nhi.gov.tw/ch/dl-100842-f34d34af17374f04ae02e87f1ea8ac56-1.pdf)。
+- **版本:** 升級至 v2.5.3。
+
+### 2026-08-12 (臨床輸入驗證與公式一致性修正 v2.5.2)
+- **腎功能 eGFR:** 統一採用 MDRD IDMS 校正版常數 175，並加入肌酸酐／年齡輸入範圍檢查；明確提示單次 eGFR 不足以單獨診斷 CKD。
+- **CVD 風險:** 加入數值與生理範圍驗證；糖尿病患者不再顯示 TwCCCC 有效分數；35–39 歲不顯示超出適用年齡的 ASCVD PCE 風險。
+- **血脂換算:** TG ≥ 400 mg/dL 或反推結果達此門檻時停止 Friedewald 換算，並拒絕負值／不一致輸入。
+- **版本:** 升級至 v2.5.2。
+
+### 2026-06-19 (PRP 多部位優化與劑量調整 v2.5.1)
+- **新功能擴充:**
+    - 支援膝關節 (Knee)、肩關節 (Shoulder)、肘關節 (Elbow) 多部位病歷生成。
+    - 膝部新增「鵝足肌腱 (Pes anserinus)」與「髕骨韌帶 (Patellar tendon)」注射選項。
+    - 肩部新增「關節腔 (IA)」、「旋轉肌袖 (Rotator cuff)」、「LHBT」、「SASD 滑囊」注射選項。
+    - 肘部新增「CET (網球肘)」、「CFT (高爾夫球肘)」、「關節腔 (IA)」注射選項。
+    - 根據臨床醫師回饋，將所有注射劑量預設值統一調整為 **2.5 cc**。
+- **UI/UX 互動優化:**
+    - 新增最上排「關節部位」選單，使用者選擇部位後，表單將動態顯示對應的解剖構造、超音波病灶及劑量選項。
+    - 術後狀態第三項「站立困難 (Weight-bearing difficulty)」會隨關節部位，在膝蓋時顯示「站立困難」，在肩/肘時動態切換為「活動受限 (ROM difficulty)」。
+    - 重新計算多部位 PRP 注入總量，單膝 IA (Anterior medial + lateral) 依「medial 2.5, lateral 2.5」原則在病歷與 yield 計算中呈現兩點注射合計 5.0 cc。
+- **系統版本:** 升級至 v2.5.1。
+
+### 2026-06-19 (PRP 病歷自動生成系統上線 v2.5.0)
+- **新工具上線:** 實作「PRP 病歷自動生成系統」以標準化再生醫學病歷。
+- **功能與 UI 優化:**
+    - 採用與主儀表板一致的 premium 設計系統，使用 Google Fonts (Inter, Outfit) 及響應式排版。
+    - 支援深色模式 (Dark Mode)，且自動與主儀表板的 `localStorage` (`clinic-dashboard-theme`) 同步主題設定。
+    - 增加「← 返回主頁」導航按鈕，優化整體操作流程。
+    - 一鍵複製生成的全英文 SOAP 病歷，提升門診記錄效率。
+- **維護:** 將主儀表板的 `診所行政與排班` 分類重命名為 `診所行政與病歷工具`，並將新工具整合至儀表板中；同步更新 `PROGRESS.md`。
+- **系統版本:** 升級至 v2.5.0。
+
 ### 2026-06-08 (獨立專案：顏色數獨開發與聚焦 v2.4.0)
 - **獨立專案建立：** 於 `color-sudoku/` 目錄下建立獨立的 5×5 益智遊戲專案，並於主專案 `.gitignore` 設定排除規則以保持專案乾淨。
 - **玩法簡化與聚焦：** 移除多餘的對應關係與自由創作模式，專注於「空間魔術師」（拉丁方陣行列不重複）的邏輯推理核心玩法。
@@ -162,4 +241,4 @@
 - [ ] 增加 **心房顫動 (Af)** 之 CHADS2/CHA2DS2-VASc 評分。
 
 ---
-*整理日期：2026/06/06 | 系統版本：2.3.0*
+*整理日期：2026/08/12 | 系統版本：2.5.6*
