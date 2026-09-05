@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>健保降血脂藥物給付規定 (2.6.1) 評估工具｜115/9/1 新制</title>
+    <title>健保降血脂藥物給付規定 (2.6.1) 雙軌評估系統｜現行舊制 vs 115/9/1 新制</title>
     <style>
         :root {
             --primary: #2c3e50;
@@ -11,247 +11,881 @@
             --success: #27ae60;
             --warning: #f39c12;
             --danger: #e74c3c;
+            --purple: #8e44ad;
+            --old-color: #4a6572;
             --bg: #f8f9fa;
         }
         body {
-            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+            font-family: "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
             background-color: var(--bg);
             margin: 0; padding: 20px;
             color: #333;
         }
         .container {
-            max-width: 800px;
+            max-width: 880px;
             margin: 0 auto;
             background: white;
             padding: 30px;
             border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
         }
-        h1 { color: var(--primary); text-align: center; border-bottom: 2px solid var(--secondary); padding-bottom: 10px; }
-        .section { margin-bottom: 25px; padding: 15px; border: 1px solid #eee; border-radius: 8px; }
-        .section-title { font-weight: bold; font-size: 1.1rem; margin-bottom: 15px; color: var(--secondary); border-left: 4px solid var(--secondary); padding-left: 10px; }
+        h1 { 
+            color: var(--primary); 
+            text-align: center; 
+            border-bottom: 2px solid var(--secondary); 
+            padding-bottom: 12px;
+            margin-top: 5px;
+            font-size: 1.55rem;
+        }
+        .back-link { display: inline-block; margin-bottom: 15px; text-decoration: none; color: var(--secondary); font-size: 0.95rem; font-weight: 500; }
+        .back-link:hover { text-decoration: underline; }
+
+        /* 雙軌導航切換面板 */
+        .system-switch-box {
+            background: #eef5fb;
+            border: 1px solid #c8e1f5;
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+        .switch-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .switch-title {
+            font-weight: bold;
+            color: var(--primary);
+            font-size: 1.05rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .mode-pills {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            width: 100%;
+        }
+        @media (max-width: 680px) {
+            .mode-pills { grid-template-columns: 1fr; }
+        }
+        .mode-btn {
+            padding: 12px 14px;
+            border: 2px solid #bcd7ee;
+            border-radius: 8px;
+            background: white;
+            color: #4a5568;
+            font-weight: 600;
+            font-size: 0.92rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+            line-height: 1.35;
+        }
+        .mode-btn:hover {
+            border-color: var(--secondary);
+            color: var(--secondary);
+            transform: translateY(-1px);
+        }
+        .mode-btn.active.old-mode {
+            background: var(--old-color);
+            border-color: var(--old-color);
+            color: white;
+            box-shadow: 0 4px 10px rgba(74, 101, 114, 0.35);
+        }
+        .mode-btn.active.new-mode {
+            background: var(--secondary);
+            border-color: var(--secondary);
+            color: white;
+            box-shadow: 0 4px 10px rgba(52, 152, 219, 0.35);
+        }
+        .mode-btn.active.dual-mode {
+            background: var(--purple);
+            border-color: var(--purple);
+            color: white;
+            box-shadow: 0 4px 10px rgba(142, 68, 173, 0.35);
+        }
+
+        .system-desc-banner {
+            margin-top: 12px;
+            padding: 12px 14px;
+            background: #fff;
+            border-radius: 6px;
+            border-left: 4px solid var(--secondary);
+            font-size: 0.88rem;
+            line-height: 1.55;
+            color: #475569;
+        }
+
+        /* 區塊共用樣式 */
+        .section { 
+            margin-bottom: 22px; 
+            padding: 18px; 
+            border: 1px solid #e2e8f0; 
+            border-radius: 8px; 
+            background: #ffffff;
+        }
+        .section-title { 
+            font-weight: bold; 
+            font-size: 1.05rem; 
+            margin-bottom: 12px; 
+            color: var(--secondary); 
+            border-left: 4px solid var(--secondary); 
+            padding-left: 10px; 
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .section-title.old-title {
+            color: var(--old-color);
+            border-left-color: var(--old-color);
+        }
+        .section-title.dual-title {
+            color: var(--purple);
+            border-left-color: var(--purple);
+        }
+        .section-tag {
+            font-size: 0.75rem;
+            font-weight: normal;
+            background: #e2e8f0;
+            color: #475569;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
         
-        .check-item { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; cursor: pointer; }
-        .check-item input { width: 20px; height: 20px; cursor: pointer; }
+        .check-item { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; cursor: pointer; font-size: 0.93rem; }
+        .check-item input { width: 18px; height: 18px; cursor: pointer; flex-shrink: 0; }
         
         .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
-        .form-group label { display: block; font-size: 0.9rem; margin-bottom: 5px; font-weight: bold; }
-        input[type="number"], select { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
-        input.calculated { background: #fff8e8; border-color: var(--warning); }
+        @media (max-width: 680px) { .input-grid { grid-template-columns: 1fr; } }
+        .form-group label { display: block; font-size: 0.9rem; margin-bottom: 5px; font-weight: bold; color: #475569; }
+        input[type="number"], select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 0.95rem; }
+        input[type="number"]:focus, select:focus { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2); }
+        input.calculated { background: #f0fff4; border-color: var(--success); font-weight: 600; color: #166534; }
 
-        .result-box { margin-top: 30px; display: none; padding: 20px; border-radius: 8px; border: 2px solid var(--secondary); background: #f0f7ff; }
+        .calc-btn {
+            width: 100%; 
+            padding: 14px; 
+            background: var(--secondary); 
+            color: white; 
+            border: none; 
+            border-radius: 8px; 
+            font-size: 1.1rem; 
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .calc-btn.old-btn { background: var(--old-color); }
+        .calc-btn.dual-btn { background: var(--purple); }
+        .calc-btn:hover { opacity: 0.92; }
+
+        .option-help { display: block; margin: -2px 0 10px 28px; color: #64748b; line-height: 1.45; font-size: 0.82rem; }
+
+        /* 結果呈現區塊 */
+        .result-box { 
+            margin-top: 25px; 
+            display: none; 
+            padding: 22px; 
+            border-radius: 10px; 
+            border: 2px solid var(--secondary); 
+            background: #f8fbfe; 
+        }
         .result-header { font-size: 1.3rem; font-weight: bold; margin-bottom: 15px; text-align: center; }
-        .threshold-info { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 15px; }
-        .info-card { background: white; padding: 10px; border-radius: 6px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); text-align: center; }
-        .info-label { font-size: 0.85rem; color: #666; }
-        .info-value { font-size: 1.5rem; font-weight: bold; color: var(--primary); }
-        .status-msg { 
-            font-weight: bold; 
-            text-align: center; 
-            padding: 15px; 
-            border-radius: 6px; 
-            margin-top: 15px; 
-            font-size: 1.6rem; 
-            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-        }
-        .eligible { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
-        .not-eligible { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
-        .tg-panel { margin-top: 20px; padding: 15px; border: 1px solid #b9d9ee; border-radius: 8px; background: #fafdff; }
-        .tg-panel h3 { margin: 0 0 10px; color: var(--secondary); font-size: 1.05rem; }
-        .tg-status { padding: 10px; border-radius: 6px; font-weight: bold; }
-        .tg-status.pending { background: #f3f4f6; color: #4b5563; }
-        .tg-status.eligible { background: #d4edda; color: #155724; }
-        .tg-status.not-eligible { background: #fff3cd; color: #856404; }
-        .tg-status.incomplete { background: #e8f1ff; color: #1e4d8c; }
-        .option-help { display: block; margin: -3px 0 12px 30px; color: #555; line-height: 1.55; }
 
-        /* 新增：病歷複製區塊樣式 */
-        .copy-section {
-            margin-top: 25px;
-            padding: 15px;
-            background: #fdfdfd;
-            border: 1px dashed var(--secondary);
+        /* 雙軌比對卡片 */
+        .dual-comparison-card {
+            background: white;
+            border: 1px solid #d0e2f2;
             border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
         }
-        .copy-title {
-            font-size: 0.9rem;
-            color: var(--secondary);
-            font-weight: bold;
-            margin-bottom: 10px;
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        @media (max-width: 680px) {
+            .comparison-grid { grid-template-columns: 1fr; }
+        }
+        .comp-col {
+            background: #fafcff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .comp-col.highlight-match {
+            border-color: #86efac;
+            background: #f0fdf4;
+        }
+        .comp-col-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 1px dashed #cbd5e1;
+        }
+        .comp-title { font-weight: bold; font-size: 0.98rem; color: var(--primary); }
+        .comp-badge {
+            font-size: 0.78rem;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+        .badge-eligible { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+        .badge-not-eligible { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+        .comp-metrics {
+            margin: 8px 0;
+            font-size: 0.88rem;
+            line-height: 1.55;
+            color: #334155;
+        }
+        .comp-metrics strong { color: var(--primary); }
+        .dual-diff-alert {
+            margin-top: 14px;
+            padding: 12px 14px;
+            border-radius: 6px;
+            background: #fdf4ff;
+            border-left: 4px solid var(--purple);
+            font-size: 0.9rem;
+            line-height: 1.55;
+            color: #581c87;
+        }
+
+        .threshold-info { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        .info-card { background: white; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 2px 5px rgba(0,0,0,0.03); text-align: center; }
+        .info-label { font-size: 0.85rem; color: #64748b; margin-bottom: 4px; }
+        .info-value { font-size: 1.35rem; font-weight: bold; color: var(--primary); }
+        
+        .status-msg { 
+            font-weight: bold; 
+            text-align: center; 
+            padding: 14px; 
+            border-radius: 8px; 
+            margin-top: 15px; 
+            font-size: 1.35rem; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+        .eligible { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .not-eligible { background: #fef9c3; color: #854d0e; border: 1px solid #fef08a; }
+
+        .tg-panel { margin-top: 20px; padding: 15px; border: 1px solid #b9d9ee; border-radius: 8px; background: #fafdff; }
+        .tg-panel h3 { margin: 0 0 10px; color: var(--secondary); font-size: 1.05rem; }
+        .tg-status { padding: 10px; border-radius: 6px; font-weight: bold; font-size: 0.95rem; }
+        .tg-status.pending { background: #f1f5f9; color: #475569; }
+        .tg-status.eligible { background: #dcfce7; color: #166534; }
+        .tg-status.not-eligible { background: #fef9c3; color: #854d0e; }
+        .tg-status.incomplete { background: #eff6ff; color: #1e40af; }
+
+        .copy-section {
+            margin-top: 22px;
+            padding: 18px;
+            background: #ffffff;
+            border: 1px dashed var(--secondary);
+            border-radius: 8px;
+            text-align: center;
         }
         #soap-note {
             width: 100%;
-            height: 150px;
-            font-family: 'Courier New', Courier, monospace;
-            font-size: 0.95rem;
-            line-height: 1.4;
+            height: 160px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 0.9rem;
+            line-height: 1.45;
             padding: 10px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            resize: none;
-            background: #fff;
-            color: #333;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            resize: vertical;
+            background: #f8fafc;
+            color: #1e293b;
+            box-sizing: border-box;
+            margin-top: 10px;
+            text-align: left;
         }
         .copy-btn {
             background: var(--secondary);
             color: white;
             border: none;
-            padding: 6px 12px;
-            border-radius: 4px;
+            padding: 10px 24px;
+            border-radius: 6px;
             cursor: pointer;
-            font-size: 0.8rem;
-            transition: background 0.2s;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.2s;
         }
         .copy-btn:hover { background: #2980b9; }
         .copy-btn.success { background: var(--success); }
 
         #notes { 
-            margin-top: 25px; 
-            font-size: 1.2rem; 
-            color: #333; 
+            margin-top: 22px; 
+            font-size: 0.95rem; 
+            color: #334155; 
             background: none; 
-            padding: 15px 0; 
-            border-radius: 0; 
-            border-left: none;
-            border-top: 2px solid #eee;
+            padding-top: 15px; 
+            border-top: 1px solid #e2e8f0;
             line-height: 1.6;
         }
-        #notes ul { margin: 15px 0 0 35px; padding: 0; }
-        #notes li { margin-bottom: 18px; }
-
-        .back-link { display: inline-block; margin-bottom: 20px; text-decoration: none; color: var(--secondary); font-size: 0.9rem; }
-        .back-link:hover { text-decoration: underline; }
+        #notes ul { margin: 10px 0 0 25px; padding: 0; }
+        #notes li { margin-bottom: 10px; }
     </style>
 </head>
 <body>
 
 <div class="container">
     <a href="../../index.html" class="back-link">← 返回主頁</a>
-    <h1>健保降血脂藥物給付評估 (2.6.1：LDL-C／TG)</h1>
-    <div style="margin-bottom:20px;padding:12px 15px;border-left:4px solid var(--warning);border-radius:6px;background:#fff8e8;line-height:1.6;font-size:.95rem;">
-        <strong>2026/09/01 新制：</strong>依健保署 2026/07/28 正式公告及附件2整理，修訂內容自民國115年9月1日生效。生效日前請以現行給付規定為準；本工具提供新制預覽。
-        <br><a href="https://www.nhi.gov.tw/ch/cp-20300-7968a-3258-1.html" target="_blank" rel="noopener">查看健保署公告與附件</a>
-    </div>
+    <h1>健保降血脂藥物給付評估 (2.6.1：表一新制／表二特定品項／TG)</h1>
 
-    <!-- 1. ASCVD 風險分級 -->
-    <div class="section">
-        <div class="section-title">A. 極高風險（符合任一組合）</div>
-        <label class="check-item"><input type="checkbox" id="cad"> 已確診冠狀動脈疾病 (CAD)</label>
-        <label class="check-item"><input type="checkbox" id="acs"> 急性冠心症 (ACS) 病史</label>
-        <label class="check-item"><input type="checkbox" id="pci_cabg"> 曾接受血管再通術 (PCI/CABG)</label>
-        <label class="check-item"><input type="checkbox" id="mi_1y"> 冠心病合併一年內心肌梗塞</label>
-        <label class="check-item"><input type="checkbox" id="mi_recurrent"> 冠心病合併 ≥2 次心肌梗塞病史</label>
-        <label class="check-item"><input type="checkbox" id="multivessel_cad"> 多支冠狀動脈阻塞</label>
-        <label class="check-item"><input type="checkbox" id="pad"> 周邊動脈疾病（PAD：曾重建、肢體缺血症狀或截肢）</label>
-        <label class="check-item"><input type="checkbox" id="carotid"> 頸動脈狹窄</label>
-        <small>「CAD＋PAD/頸動脈狹窄」及「ACS＋糖尿病」也屬極高風險；上列資料請依病歷確認。</small>
-    </div>
-
-    <!-- 2. 非常高風險因子 -->
-    <div class="section">
-        <div class="section-title">B. 非常高風險（排除上方極高風險後）</div>
-        <label class="check-item"><input type="checkbox" id="cvd"> 缺血性中風／TIA 合併動脈粥樣硬化相關疾病或病史</label>
-        <label class="check-item"><input type="checkbox" id="plaque"> 影像顯示顯著斑塊（直徑狹窄率 ≥50%）</label>
-        <small>ACS、PCI/CABG、具症狀或曾重建之 PAD 亦屬非常高風險；若同時符合極高風險，依較高等級計算。</small>
-    </div>
-
-    <!-- 3. 高風險因子 -->
-    <div class="section">
-        <div class="section-title">C. 高風險（排除上方 ASCVD 後）</div>
-        <label class="check-item"><input type="checkbox" id="dm"> 糖尿病 (Diabetes)</label>
-        <label class="check-item"><input type="checkbox" id="ckd"> 慢性腎臟病（eGFR &lt;60 或 UACR ≥30，持續 ≥3 個月）</label>
-        <label class="check-item"><input type="checkbox" id="cac"> 冠狀動脈鈣化分數 CAC ≥400</label>
-    </div>
-
-    <!-- 4. 一般危險因子 (用於計數) -->
-    <div class="section">
-        <div class="section-title">D. 心血管危險因子（中／低風險計數）</div>
-        <div class="input-grid">
-            <div class="form-group">
-                <label>年齡 (Age)</label>
-                <input type="number" id="age" value="50" min="18" max="120" step="1">
+    <!-- 雙軌切換面板 -->
+    <div class="system-switch-box">
+        <div class="switch-header">
+            <div class="switch-title">
+                <span>🔄 健保 2.6.1 給付規定表別切換：</span>
             </div>
-            <div class="form-group">
-                <label>性別 (Gender)</label>
-                    <select id="gender">
-                    <option value="male">男 (Male)</option>
-                    <option value="female">女 (Female)</option>
-                </select>
+            <div style="font-size: 0.82rem; color: #64748b;">
+                依 115/9/1 生效之最新健保規定（區分表一與表二）
             </div>
         </div>
-        <div style="margin-top: 15px;">
-            <label class="check-item"><input type="checkbox" id="htn"> 高血壓 (Hypertension)</label>
-            <label class="check-item"><input type="checkbox" id="smoker"> 正在吸菸 (Smoking)</label>
-            <label class="check-item"><input type="checkbox" id="early_cad"> 早發性冠心病家族史 (男≤55、女≤65)</label>
-            <label class="check-item"><input type="checkbox" id="low_hdl"> HDL-C 偏低 (男&lt;40、女&lt;50 mg/dL)</label>
-            <label class="check-item"><input type="checkbox" id="metabolic_syndrome"> 代謝症候群（符合定義至少 3 項）</label>
-            <small class="option-help">代謝症候群標準：以下 5 項符合至少 3 項：①腹部肥胖（男腰圍≥90 cm、女≥80 cm）；②血壓≥130/85 mmHg 或使用高血壓藥物；③空腹血糖≥100 mg/dL 或使用糖尿病藥物；④空腹 TG≥150 mg/dL 或使用 TG 降脂藥物；⑤HDL-C（男&lt;40、女&lt;50 mg/dL）。</small>
+        <div class="mode-pills">
+            <button type="button" class="mode-btn active old-mode" id="tab-old" onclick="setMode('old')">
+                <span style="font-size: 1.05rem;">📜 表二：特定品項 (原規定)</span><br>
+                <small>四大類族群・TC/LDL 雙指標</small>
+            </button>
+            <button type="button" class="mode-btn" id="tab-new" onclick="setMode('new')">
+                <span style="font-size: 1.05rem;">✨ 表一：115/9/1 新制</span><br>
+                <small>六級 ASCVD 風險分層・全面看 LDL-C</small>
+            </button>
+            <button type="button" class="mode-btn" id="tab-dual" onclick="setMode('dual')">
+                <span style="font-size: 1.05rem;">⚖️ 雙軌對照審核</span><br>
+                <small>表一新制 vs 表二特定品項 同步比對</small>
+            </button>
         </div>
-        <small>年齡：男≥45、女≥55；危險因子總數 2 項以上為中風險、1 項為低風險、0 項為 0 因子組。</small>
+        <div class="system-desc-banner" id="system-desc-banner">
+            <!-- 動態填入說明 -->
+        </div>
     </div>
 
-    <!-- 5. 目前數值 -->
-    <div class="section">
-        <div class="section-title">E. 目前血脂數值</div>
-        <div class="input-grid">
-            <div class="form-group">
-                <label>LDL-C (mg/dL)</label>
-                <input type="number" id="ldl" placeholder="例如 135">
+    <!-- ======================================================= -->
+    <!-- 表單一：現行舊制表單 (完全依健保 2.6.1 原行規定表設計) -->
+    <!-- ======================================================= -->
+    <div id="form-old" style="display: block;">
+        <!-- 1. 心血管疾病或糖尿病 -->
+        <div class="section">
+            <div class="section-title old-title">
+                <span>一、有心血管疾病或糖尿病 (第一類族群)</span>
+                <span class="section-tag">符合任一項即屬第一類</span>
             </div>
-            <div class="form-group">
-                <label>Total Chol (mg/dL)</label>
-                <input type="number" id="tc" placeholder="例如 210">
-            </div>
-            <div class="form-group">
-                <label>HDL-C (mg/dL，可選)</label>
-                <input type="number" id="hdl" placeholder="例如 45" min="0" max="300" step="0.1">
-            </div>
-            <div class="form-group">
-                <label>TG 三酸甘油脂 (mg/dL，可選)</label>
-                <input type="number" id="tg" placeholder="例如 180" min="0" max="10000" step="0.1">
-            </div>
+            <label class="check-item">
+                <input type="checkbox" id="old_cad" onchange="syncFromOld('cad'); autoRecalc();"> 
+                冠狀動脈疾病 (CAD：心絞痛、曾心肌梗塞、曾接受 PCI/CABG 或導管/心電圖證實缺血)
+            </label>
+            <label class="check-item">
+                <input type="checkbox" id="old_cvd" onchange="syncFromOld('cvd'); autoRecalc();"> 
+                缺血性腦血管疾病 (CVD：缺血性腦中風、暫時性腦缺血 TIA)
+            </label>
+            <label class="check-item">
+                <input type="checkbox" id="old_pad" onchange="syncFromOld('pad'); autoRecalc();"> 
+                周邊動脈粥樣硬化疾病 (PAD)
+            </label>
+            <label class="check-item">
+                <input type="checkbox" id="old_dm" onchange="syncFromOld('dm'); autoRecalc();"> 
+                糖尿病 (Diabetes Mellitus, DM)
+            </label>
+            <small class="option-help" style="color: #4a6572;">
+                舊制規範：符合上述任一項，即屬「有心血管疾病或糖尿病」。門檻為 <strong>TC ≧ 160 或 LDL-C ≧ 100 mg/dL</strong>；藥物治療與生活型態改變<strong>可同時進行</strong>。
+            </small>
         </div>
-        <small>四項血脂任填三項可自動推算缺少的一項（Friedewald）；TG≥400 mg/dL 時不推算 LDL-C，請直接測定。若要評估 TG 降脂藥物給付，請填寫 TG、TC 及 HDL-C。</small>
+
+        <!-- 2. 心血管危險因子 -->
+        <div class="section">
+            <div class="section-title old-title">
+                <span>二、心血管危險因子 (用於無心血管/DM患者計數)</span>
+                <span class="section-tag">舊制五大危險因子</span>
+            </div>
+            <div class="input-grid">
+                <div class="form-group">
+                    <label>年齡 (Age)</label>
+                    <input type="number" id="old_age" value="50" min="18" max="120" step="1" onchange="syncFromOld('age'); autoRecalc();">
+                </div>
+                <div class="form-group">
+                    <label>性別 (Gender)</label>
+                    <select id="old_gender" onchange="syncFromOld('gender'); autoRecalc();">
+                        <option value="male">男 (Male - ≥45 歲計為 1 因子)</option>
+                        <option value="female">女 (Female - ≥55 歲或停經計為 1 因子)</option>
+                    </select>
+                </div>
+            </div>
+            <div style="margin-top: 12px;">
+                <label class="check-item">
+                    <input type="checkbox" id="old_htn" onchange="syncFromOld('htn'); autoRecalc();"> 
+                    高血壓 (Hypertension: SBP ≧ 140 或 DBP ≧ 90 mmHg，或服用降血壓藥)
+                </label>
+                <label class="check-item">
+                    <input type="checkbox" id="old_smoker" onchange="syncFromOld('smoker'); autoRecalc();"> 
+                    正在吸菸 (Smoking，若因吸菸符合起步治療準則且未戒菸，藥物應自費)
+                </label>
+                <label class="check-item">
+                    <input type="checkbox" id="old_early_cad" onchange="syncFromOld('early_cad'); autoRecalc();"> 
+                    早發性冠心病家族史 (男≤55歲、女≤65歲一等親)
+                </label>
+                <label class="check-item">
+                    <input type="checkbox" id="old_low_hdl" onchange="syncFromOld('low_hdl'); autoRecalc();"> 
+                    HDL-C 偏低 (依健保 2.6.1 條文規定：HDL-C &lt; 40 mg/dL，若填寫數值自動判定)
+                </label>
+            </div>
+            <small class="option-help" style="color: #4a6572; margin-top: 8px;">
+                💡 <strong>健保法規依據：</strong>健保 2.6.1 條文列載上述五大危險因子，<strong>無</strong>美規 ATP III 之「HDL-C ≧ 60 mg/dL 扣減一項危險因子（保護因子）」條款。
+            </small>
+        </div>
+
+        <!-- 3. 血脂檢驗數據 -->
+        <div class="section">
+            <div class="section-title old-title">
+                <span>三、血脂檢驗數值 (mg/dL)</span>
+                <span class="section-tag">舊制支援 TC 或 LDL 雙指標</span>
+            </div>
+            <div class="input-grid">
+                <div class="form-group">
+                    <label>Total Cholesterol (TC, 總膽固醇)</label>
+                    <input type="number" id="old_tc" placeholder="例如 210" min="0" max="1000" step="0.1" oninput="syncFromOld('tc')">
+                </div>
+                <div class="form-group">
+                    <label>LDL-C (低密度脂蛋白)</label>
+                    <input type="number" id="old_ldl" placeholder="例如 135" min="0" max="1000" step="0.1" oninput="syncFromOld('ldl')">
+                </div>
+                <div class="form-group">
+                    <label>HDL-C (高密度脂蛋白，選填)</label>
+                    <input type="number" id="old_hdl" placeholder="例如 45" min="0" max="300" step="0.1" oninput="syncFromOld('hdl')">
+                </div>
+                <div class="form-group">
+                    <label>TG 三酸甘油脂 (選填)</label>
+                    <input type="number" id="old_tg" placeholder="例如 180" min="0" max="10000" step="0.1" oninput="syncFromOld('tg')">
+                </div>
+            </div>
+            <small class="option-help" style="margin-top: 8px;">
+                💡 <strong>舊制重要特色：</strong>TC 或 LDL-C <strong>任一達到門檻即符合給付標準</strong>（若檢驗僅有 TC，達標即可申報）。四項血脂任填三項亦支援 Friedewald 自動推算。
+            </small>
+        </div>
+
+        <button type="button" class="calc-btn old-btn" onclick="evaluateOldSystem()">依「現行舊制 2.6.1」評估給付標準</button>
     </div>
 
-    <button onclick="evaluateNHI()" style="width: 100%; padding: 15px; background: var(--secondary); color: white; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">立即評估給付標準</button>
+    <!-- ======================================================= -->
+    <!-- 表單二：115/9/1 新制表單 (依健保署公告表一六級分層專屬設計) -->
+    <!-- ======================================================= -->
+    <div id="form-new" style="display: none;">
+        <!-- A. 極高風險特定條件 -->
+        <div class="section">
+            <div class="section-title">
+                <span>A. 極高風險特定條件 (Extreme Risk)</span>
+                <span class="section-tag">門檻 LDL-C ≧ 55 mg/dL</span>
+            </div>
+            <label class="check-item"><input type="checkbox" id="new_mi_1y" onchange="syncFromNew('mi_1y'); autoRecalc();"> 冠心病合併一年內急性心肌梗塞 (MI within 1 year)</label>
+            <label class="check-item"><input type="checkbox" id="new_mi_recurrent" onchange="syncFromNew('mi_recurrent'); autoRecalc();"> 冠心病合併 ≥2 次心肌梗塞病史 (Recurrent MI)</label>
+            <label class="check-item"><input type="checkbox" id="new_multivessel_cad" onchange="syncFromNew('multivessel_cad'); autoRecalc();"> 多支冠狀動脈阻塞 (Multivessel CAD)</label>
+            <small class="option-help">註：新制規範中，若「急性冠心症 (ACS)」合併「糖尿病 (DM)」，或「冠心病 (CAD)」合併「PAD / 頸動脈狹窄」，系統亦自動升級為極高風險 (門檻 LDL-C ≧ 55 mg/dL)。</small>
+        </div>
 
+        <!-- B. 非常高風險基礎疾病 (臨床確診 ASCVD) -->
+        <div class="section">
+            <div class="section-title">
+                <span>B. 非常高風險基礎疾病 (Very High Risk：臨床確診 ASCVD)</span>
+                <span class="section-tag">門檻 LDL-C ≧ 70 mg/dL</span>
+            </div>
+            <label class="check-item"><input type="checkbox" id="new_cad" onchange="syncFromNew('cad'); autoRecalc();"> 冠狀動脈疾病 (CAD：心絞痛、陳舊心肌梗塞、心導管證實缺血)</label>
+            <label class="check-item"><input type="checkbox" id="new_acs" onchange="syncFromNew('acs'); autoRecalc();"> 急性冠心症 (ACS) 病史</label>
+            <label class="check-item"><input type="checkbox" id="new_pci_cabg" onchange="syncFromNew('pci_cabg'); autoRecalc();"> 曾接受冠狀動脈介入治療或繞道手術 (PCI / CABG)</label>
+            <label class="check-item"><input type="checkbox" id="new_cvd" onchange="syncFromNew('cvd'); autoRecalc();"> 缺血性腦血管疾病 (缺血性腦中風／短暫性腦缺血 TIA)</label>
+            <label class="check-item"><input type="checkbox" id="new_pad" onchange="syncFromNew('pad'); autoRecalc();"> 周邊動脈疾病 (PAD)</label>
+            <label class="check-item"><input type="checkbox" id="new_carotid" onchange="syncFromNew('carotid'); autoRecalc();"> 頸動脈狹窄 (Carotid stenosis)</label>
+            <label class="check-item"><input type="checkbox" id="new_plaque" onchange="syncFromNew('plaque'); autoRecalc();"> 影像確認顯著動脈粥狀斑塊 (血管管徑狹窄率 ≥ 50%)</label>
+            <small class="option-help">臨床確診 ASCVD 基礎門檻為 LDL-C ≧ 70 mg/dL；若合併上方極高特徵則升級為 55 mg/dL。</small>
+        </div>
+
+        <!-- C. 高風險 -->
+        <div class="section">
+            <div class="section-title">
+                <span>C. 高風險層級 (High Risk)</span>
+                <span class="section-tag">門檻 LDL-C ≧ 100 mg/dL</span>
+            </div>
+            <label class="check-item"><input type="checkbox" id="new_dm" onchange="syncFromNew('dm'); autoRecalc();"> 糖尿病 (Diabetes Mellitus, DM)</label>
+            <label class="check-item"><input type="checkbox" id="new_ckd" onchange="syncFromNew('ckd'); autoRecalc();"> 慢性腎臟病 (CKD: 非透析且 eGFR &lt;60 或 UACR ≥30，持續 ≥3 個月)</label>
+            <label class="check-item"><input type="checkbox" id="new_cac" onchange="syncFromNew('cac'); autoRecalc();"> 冠狀動脈鈣化分數 CAC ≥400</label>
+            <small class="option-help">新制特色：糖尿病、慢性腎病 CKD、CAC≥400 及嚴重高膽固醇 (LDL ≧ 190) 均為獨立高風險，門檻直接以 LDL-C ≧ 100 mg/dL 給付。</small>
+        </div>
+
+        <!-- D. 危險因子計數 -->
+        <div class="section">
+            <div class="section-title">
+                <span>D. 心血管危險因子 (用於評估中／低／0 因子風險層級)</span>
+                <span class="section-tag">六大危險因子計數</span>
+            </div>
+            <div class="input-grid">
+                <div class="form-group">
+                    <label>年齡 (Age)</label>
+                    <input type="number" id="new_age" value="50" min="18" max="120" step="1" onchange="syncFromNew('age'); autoRecalc();">
+                </div>
+                <div class="form-group">
+                    <label>性別 (Gender)</label>
+                    <select id="new_gender" onchange="syncFromNew('gender'); autoRecalc();">
+                        <option value="male">男 (Male - ≥45 歲計為 1 因子)</option>
+                        <option value="female">女 (Female - ≥55 歲或已停經計為 1 因子)</option>
+                    </select>
+                </div>
+            </div>
+            <div style="margin-top: 12px;">
+                <label class="check-item"><input type="checkbox" id="new_htn" onchange="syncFromNew('htn'); autoRecalc();"> 高血壓 (Hypertension: SBP ≧ 140 或 DBP ≧ 90 mmHg，或服用降血壓藥)</label>
+                <label class="check-item"><input type="checkbox" id="new_smoker" onchange="syncFromNew('smoker'); autoRecalc();"> 正在吸菸 (Smoking)</label>
+                <label class="check-item"><input type="checkbox" id="new_early_cad" onchange="syncFromNew('early_cad'); autoRecalc();"> 早發性冠心病家族史 (男≤55、女≤65歲一等親)</label>
+                <label class="check-item"><input type="checkbox" id="new_low_hdl" onchange="syncFromNew('low_hdl'); autoRecalc();"> HDL-C 偏低 (男&lt;40、女&lt;50 mg/dL，若填寫血脂自動判定)</label>
+                <label class="check-item"><input type="checkbox" id="new_metabolic_syndrome" onchange="syncFromNew('metabolic_syndrome'); autoRecalc();"> 代謝症候群 (Metabolic syndrome: 符合腰圍/血壓/血糖/TG/HDL 5項中至少3項)</label>
+            </div>
+            <small class="option-help">無 ASCVD/DM/CKD/CAC 時：危險因子 ≥2 項為中風險 (LDL ≧ 115)；1 項為低風險 (LDL ≧ 130)；0 項為 0 因子組 (LDL ≧ 160)。</small>
+        </div>
+
+        <!-- E. 血脂數據 -->
+        <div class="section">
+            <div class="section-title">
+                <span>E. 目前血脂數值 (mg/dL)</span>
+                <span class="section-tag">新制以 LDL-C 為核心指標</span>
+            </div>
+            <div class="input-grid">
+                <div class="form-group">
+                    <label>LDL-C (主要起付指標)</label>
+                    <input type="number" id="new_ldl" placeholder="例如 135" min="0" max="1000" step="0.1" oninput="syncFromNew('ldl')">
+                </div>
+                <div class="form-group">
+                    <label>Total Cholesterol (TC)</label>
+                    <input type="number" id="new_tc" placeholder="例如 210" min="0" max="1000" step="0.1" oninput="syncFromNew('tc')">
+                </div>
+                <div class="form-group">
+                    <label>HDL-C (高密度脂蛋白)</label>
+                    <input type="number" id="new_hdl" placeholder="例如 45" min="0" max="300" step="0.1" oninput="syncFromNew('hdl')">
+                </div>
+                <div class="form-group">
+                    <label>TG 三酸甘油脂 (可選)</label>
+                    <input type="number" id="new_tg" placeholder="例如 180" min="0" max="10000" step="0.1" oninput="syncFromNew('tg')">
+                </div>
+            </div>
+        </div>
+
+        <button type="button" class="calc-btn" onclick="evaluateNewSystem()">依「115/9/1 新制」評估給付標準</button>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- 表單三：雙軌對照表單 (整合輸入，同時以舊制與新制雙軌審查) -->
+    <!-- ======================================================= -->
+    <div id="form-dual" style="display: none;">
+        <div style="background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 8px; padding: 14px; margin-bottom: 20px; font-size: 0.9rem; color: #581c87; line-height: 1.5;">
+            ⚖️ <strong>雙軌對照審查模式：</strong>在此填寫完整的臨床資料，系統將<strong>同時跑動「現行舊制」與「115/9/1 新制」兩套審查規則</strong>，即時比對病人是否符合舊制、是否達標新制，並深度分析門檻差異與換軌申報建議。
+        </div>
+
+        <!-- 1. ASCVD 與動脈硬化疾病史 -->
+        <div class="section">
+            <div class="section-title dual-title">
+                <span>1. ASCVD 與動脈粥樣硬化疾病史</span>
+                <span class="section-tag">影響舊制第1類與新制極高/非常高風險</span>
+            </div>
+            <label class="check-item"><input type="checkbox" id="dual_cad" onchange="syncFromDual('cad'); autoRecalc();"> 冠狀動脈疾病 (CAD / 穩定心絞痛 / 導管缺血證據)</label>
+            <label class="check-item"><input type="checkbox" id="dual_acs" onchange="syncFromDual('acs'); autoRecalc();"> 急性冠心症 (ACS) 病史</label>
+            <label class="check-item"><input type="checkbox" id="dual_pci_cabg" onchange="syncFromDual('pci_cabg'); autoRecalc();"> 曾接受血管再通術 (PCI / CABG)</label>
+            <label class="check-item"><input type="checkbox" id="dual_mi_1y" onchange="syncFromDual('mi_1y'); autoRecalc();"> 冠心病合併一年內心肌梗塞 (新制極高指標)</label>
+            <label class="check-item"><input type="checkbox" id="dual_mi_recurrent" onchange="syncFromDual('mi_recurrent'); autoRecalc();"> 冠心病合併 ≥2 次心肌梗塞病史 (新制極高指標)</label>
+            <label class="check-item"><input type="checkbox" id="dual_multivessel_cad" onchange="syncFromDual('multivessel_cad'); autoRecalc();"> 多支冠狀動脈阻塞 (新制極高指標)</label>
+            <label class="check-item"><input type="checkbox" id="dual_cvd" onchange="syncFromDual('cvd'); autoRecalc();"> 缺血性中風／TIA</label>
+            <label class="check-item"><input type="checkbox" id="dual_pad" onchange="syncFromDual('pad'); autoRecalc();"> 周邊動脈疾病 (PAD)</label>
+            <label class="check-item"><input type="checkbox" id="dual_carotid" onchange="syncFromDual('carotid'); autoRecalc();"> 頸動脈狹窄</label>
+            <label class="check-item"><input type="checkbox" id="dual_plaque" onchange="syncFromDual('plaque'); autoRecalc();"> 影像顯示顯著斑塊 (直徑狹窄率 ≥50%)</label>
+        </div>
+
+        <!-- 2. 重大共病 -->
+        <div class="section">
+            <div class="section-title dual-title">
+                <span>2. 重大共病條件</span>
+                <span class="section-tag">舊制第1類 / 新制高風險</span>
+            </div>
+            <label class="check-item"><input type="checkbox" id="dual_dm" onchange="syncFromDual('dm'); autoRecalc();"> 糖尿病 (Diabetes Mellitus, DM - 舊制第1類/新制高風險)</label>
+            <label class="check-item"><input type="checkbox" id="dual_ckd" onchange="syncFromDual('ckd'); autoRecalc();"> 慢性腎臟病 (CKD: eGFR &lt;60 或 UACR ≥30 - 新制高風險獨立指標)</label>
+            <label class="check-item"><input type="checkbox" id="dual_cac" onchange="syncFromDual('cac'); autoRecalc();"> 冠狀動脈鈣化分數 CAC ≥400 (新制高風險指標)</label>
+        </div>
+
+        <!-- 3. 心血管危險因子 -->
+        <div class="section">
+            <div class="section-title dual-title">
+                <span>3. 心血管危險因子</span>
+                <span class="section-tag">危險因子計數</span>
+            </div>
+            <div class="input-grid">
+                <div class="form-group">
+                    <label>年齡 (Age)</label>
+                    <input type="number" id="dual_age" value="50" min="18" max="120" step="1" onchange="syncFromDual('age'); autoRecalc();">
+                </div>
+                <div class="form-group">
+                    <label>性別 (Gender)</label>
+                    <select id="dual_gender" onchange="syncFromDual('gender'); autoRecalc();">
+                        <option value="male">男 (Male - ≥45 歲計為 1 因子)</option>
+                        <option value="female">女 (Female - ≥55 歲計為 1 因子)</option>
+                    </select>
+                </div>
+            </div>
+            <div style="margin-top: 12px;">
+                <label class="check-item"><input type="checkbox" id="dual_htn" onchange="syncFromDual('htn'); autoRecalc();"> 高血壓 (Hypertension)</label>
+                <label class="check-item"><input type="checkbox" id="dual_smoker" onchange="syncFromDual('smoker'); autoRecalc();"> 正在吸菸 (Smoking)</label>
+                <label class="check-item"><input type="checkbox" id="dual_early_cad" onchange="syncFromDual('early_cad'); autoRecalc();"> 早發性冠心病家族史 (男≤55、女≤65)</label>
+                <label class="check-item"><input type="checkbox" id="dual_low_hdl" onchange="syncFromDual('low_hdl'); autoRecalc();"> HDL-C 偏低 (舊制條文統一為 &lt;40 mg/dL；新制男&lt;40、女&lt;50 mg/dL)</label>
+                <label class="check-item"><input type="checkbox" id="dual_metabolic_syndrome" onchange="syncFromDual('metabolic_syndrome'); autoRecalc();"> 代謝症候群 (新制專用危險因子)</label>
+            </div>
+        </div>
+
+        <!-- 4. 血脂檢驗數據 -->
+        <div class="section">
+            <div class="section-title dual-title">
+                <span>4. 目前血脂檢驗數據 (mg/dL)</span>
+                <span class="section-tag">同時跑動新舊制門檻</span>
+            </div>
+            <div class="input-grid">
+                <div class="form-group">
+                    <label>Total Cholesterol (TC)</label>
+                    <input type="number" id="dual_tc" placeholder="例如 210" min="0" max="1000" step="0.1" oninput="syncFromDual('tc')">
+                </div>
+                <div class="form-group">
+                    <label>LDL-C (低密度脂蛋白)</label>
+                    <input type="number" id="dual_ldl" placeholder="例如 135" min="0" max="1000" step="0.1" oninput="syncFromDual('ldl')">
+                </div>
+                <div class="form-group">
+                    <label>HDL-C (高密度脂蛋白)</label>
+                    <input type="number" id="dual_hdl" placeholder="例如 45" min="0" max="300" step="0.1" oninput="syncFromDual('hdl')">
+                </div>
+                <div class="form-group">
+                    <label>TG 三酸甘油脂 (可選)</label>
+                    <input type="number" id="dual_tg" placeholder="例如 180" min="0" max="10000" step="0.1" oninput="syncFromDual('tg')">
+                </div>
+            </div>
+        </div>
+
+        <button type="button" class="calc-btn dual-btn" onclick="evaluateDualTrack()">執行雙軌同步審查與對照評估</button>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- 結果展示區塊 (Result Area) -->
+    <!-- ======================================================= -->
     <div id="result" class="result-box">
+        <!-- 雙軌對照卡片 (在 dual 模式下置頂，在 old/new 模式下亦可收合查看) -->
+        <div id="dual-comparison-area" class="dual-comparison-card">
+            <div style="font-weight: bold; font-size: 1.05rem; margin-bottom: 12px; color: var(--primary); display: flex; align-items: center; justify-content: space-between;">
+                <span>⚖️ 健保降血脂雙軌並行資格對照</span>
+                <span style="font-size: 0.8rem; color: #64748b; font-weight: normal;">即時比對舊制與新制判定</span>
+            </div>
+            <div class="comparison-grid">
+                <!-- 舊制欄 -->
+                <div class="comp-col" id="comp-col-old">
+                    <div class="comp-col-header">
+                        <span class="comp-title">📜 表二：特定品項 (原規定)</span>
+                        <span class="comp-badge" id="comp-old-badge">計算中</span>
+                    </div>
+                    <div class="comp-metrics" id="comp-old-body">--</div>
+                </div>
+                <!-- 新制欄 -->
+                <div class="comp-col" id="comp-col-new">
+                    <div class="comp-col-header">
+                        <span class="comp-title">✨ 表一：115/9/1 新制</span>
+                        <span class="comp-badge" id="comp-new-badge">計算中</span>
+                    </div>
+                    <div class="comp-metrics" id="comp-new-body">--</div>
+                </div>
+            </div>
+            <div id="comp-diff-note" class="dual-diff-alert"></div>
+        </div>
+
+        <!-- 主評估結果摘要 -->
         <div class="result-header" id="risk-category">計算中...</div>
         <div class="threshold-info">
             <div class="info-card">
-                <div class="info-label">起始給付門檻</div>
+                <div class="info-label" id="threshold-title">起始給付門檻</div>
                 <div class="info-value" id="threshold-val">--</div>
             </div>
             <div class="info-card">
-                <div class="info-label">治療目標值</div>
+                <div class="info-label" id="target-title">治療目標值</div>
                 <div class="info-value" id="target-val">--</div>
             </div>
         </div>
         <div id="eligibility-status" class="status-msg"></div>
 
+        <!-- TG 降脂藥物獨立判定面板 -->
         <div id="tg-evaluation" class="tg-panel">
             <h3>TG 降脂藥物給付判定（獨立於 LDL-C／statin 判定）</h3>
-            <small>依健保 2.6.1「降三酸甘油酯藥物給付規定表」判定；若健保署後續公告更新，請以最新條文為準。</small>
-            <div id="tg-status" class="tg-status pending">尚未輸入 TG，未進行 TG 給付判定。</div>
-            <div id="tg-detail" style="margin-top:10px;line-height:1.6;"></div>
+            <small style="color: #64748b;">依健保 2.6.1「降三酸甘油酯藥物給付規定表」判定（新舊制核心原則一致）；無心血管疾病且 TG ≥500 mg/dL 可預防胰臟炎直接給藥。</small>
+            <div id="tg-status" class="tg-status pending" style="margin-top: 8px;">尚未輸入 TG，未進行 TG 給付判定。</div>
+            <div id="tg-detail" style="margin-top:10px;line-height:1.6;font-size: 0.92rem;"></div>
         </div>
 
-        <!-- 新增：病歷複製區塊 (僅保留按鈕) -->
-        <div id="copy-area" style="display: none; text-align: center; margin: 20px 0; padding: 20px; background: #fdfdfd; border: 1px dashed var(--secondary); border-radius: 8px;">
-            <div style="margin-bottom: 10px; font-size: 0.9rem; color: #666;">符合給付標準，可直接複製病歷紀錄：</div>
-            <button class="copy-btn" id="copy-btn-el" onclick="copyToClipboard()" style="font-size: 1.1rem; padding: 12px 30px;">一鍵複製 SOAP Note</button>
-            <textarea id="soap-note" style="display: none;"></textarea>
+        <!-- SOAP 病歷一鍵複製區塊 -->
+        <div id="copy-area" class="copy-section" style="display: none;">
+            <div style="margin-bottom: 8px; font-size: 0.95rem; color: #475569; font-weight: 500;">
+                ✅ 符合健保給付標準，可一鍵複製專屬 SOAP 病歷紀錄：
+            </div>
+            <button type="button" class="copy-btn" id="copy-btn-el" onclick="copyToClipboard()">一鍵複製 SOAP Note</button>
+            <textarea id="soap-note" readonly></textarea>
         </div>
 
+        <!-- 詳細臨床備註與法規指引 -->
         <div id="notes"></div>
     </div>
 </div>
 
 <script>
+let currentMode = 'old'; // 'old', 'new', 'dual'
+
+// 模式切換與 UI 呈現
+function setMode(mode) {
+    currentMode = mode;
+    ['old', 'new', 'dual'].forEach(m => {
+        const tab = document.getElementById(`tab-${m}`);
+        const form = document.getElementById(`form-${m}`);
+        if (tab) tab.classList.remove('active', 'old-mode', 'new-mode', 'dual-mode');
+        if (form) form.style.display = (m === mode) ? 'block' : 'none';
+    });
+
+    const activeTab = document.getElementById(`tab-${mode}`);
+    if (activeTab) {
+        activeTab.classList.add('active', `${mode}-mode`);
+    }
+
+    updateBanner();
+    autoRecalc();
+}
+
+function updateBanner() {
+    const banner = document.getElementById('system-desc-banner');
+    if (!banner) return;
+    if (currentMode === 'old') {
+        banner.innerHTML = `<strong>📜 表二：特定品項降膽固醇藥物給付規定表（維持原規定）：</strong>適用條文列出之特定指定品項藥品。依「第一類：心血管疾病/DM (TC≥160 或 LDL≥100)」、「第二類：≥2項危險因子 (TC≥200 或 LDL≥130)」、「第三類：1項危險因子 (TC≥240 或 LDL≥160)」及「第四類：0項危險因子 (僅認 LDL≥190)」四大類評估。<strong>前三類支援 TC 或 LDL-C 雙軌門檻判定，任一符合即具給付資格</strong>。（註：健保法規無保護因子倒扣條款）。`;
+    } else if (currentMode === 'new') {
+        banner.innerHTML = `<strong>✨ 表一：降膽固醇藥物給付規定表（115/9/1 生效新制）：</strong>適用大多數降膽固醇藥品（Statin 類、Ezetimibe、複方）。依 ASCVD 風險等級分為六級（極高 55、非常高 70、高 100、中 115、低 130、0 因子 160）。<strong>全面以 LDL-C 為主要指標</strong>，取消純 TC 起付；新增次要目標 <strong>non-HDL-C</strong>，並將糖尿病、CKD 及 CAC≥400 獨立列為高風險；初始評估追蹤期由 3 個月縮短為 6–8 週。`;
+    } else {
+        banner.innerHTML = `<strong>⚖️ 雙軌對照審核模式 (表一新制 vs 表二特定品項)：</strong>一次輸入完整臨床病史與血脂數據，系統<strong>同時運行「表一（新制）」與「表二（特定品項/原規定）」雙套審查邏輯</strong>，並列對照兩制的給付資格、起付門檻與目標差異，提供門診不同藥品品項申報之精確指引。`;
+    }
+}
+
+// 共通欄位雙向同步機制 (避免切換表單重複填寫)
+function syncFromOld(key) {
+    if (key === 'cad') {
+        const val = document.getElementById('old_cad').checked;
+        document.getElementById('new_cad').checked = val;
+        document.getElementById('dual_cad').checked = val;
+    } else if (key === 'cvd') {
+        const val = document.getElementById('old_cvd').checked;
+        document.getElementById('new_cvd').checked = val;
+        document.getElementById('dual_cvd').checked = val;
+    } else if (key === 'pad') {
+        const val = document.getElementById('old_pad').checked;
+        document.getElementById('new_pad').checked = val;
+        document.getElementById('dual_pad').checked = val;
+    } else if (key === 'dm') {
+        const val = document.getElementById('old_dm').checked;
+        document.getElementById('new_dm').checked = val;
+        document.getElementById('dual_dm').checked = val;
+    } else if (key === 'age') {
+        const val = document.getElementById('old_age').value;
+        document.getElementById('new_age').value = val;
+        document.getElementById('dual_age').value = val;
+    } else if (key === 'gender') {
+        const val = document.getElementById('old_gender').value;
+        document.getElementById('new_gender').value = val;
+        document.getElementById('dual_gender').value = val;
+    } else if (key === 'htn') {
+        const val = document.getElementById('old_htn').checked;
+        document.getElementById('new_htn').checked = val;
+        document.getElementById('dual_htn').checked = val;
+    } else if (key === 'smoker') {
+        const val = document.getElementById('old_smoker').checked;
+        document.getElementById('new_smoker').checked = val;
+        document.getElementById('dual_smoker').checked = val;
+    } else if (key === 'early_cad') {
+        const val = document.getElementById('old_early_cad').checked;
+        document.getElementById('new_early_cad').checked = val;
+        document.getElementById('dual_early_cad').checked = val;
+    } else if (key === 'low_hdl') {
+        const val = document.getElementById('old_low_hdl').checked;
+        document.getElementById('new_low_hdl').checked = val;
+        document.getElementById('dual_low_hdl').checked = val;
+    } else if (key === 'tc') {
+        const val = document.getElementById('old_tc').value;
+        document.getElementById('new_tc').value = val;
+        document.getElementById('dual_tc').value = val;
+    } else if (key === 'ldl') {
+        const val = document.getElementById('old_ldl').value;
+        document.getElementById('new_ldl').value = val;
+        document.getElementById('dual_ldl').value = val;
+    } else if (key === 'hdl') {
+        const val = document.getElementById('old_hdl').value;
+        document.getElementById('new_hdl').value = val;
+        document.getElementById('dual_hdl').value = val;
+    } else if (key === 'tg') {
+        const val = document.getElementById('old_tg').value;
+        document.getElementById('new_tg').value = val;
+        document.getElementById('dual_tg').value = val;
+    }
+}
+
+function syncFromNew(key) {
+    if (['cad', 'cvd', 'pad', 'dm'].includes(key)) {
+        const val = document.getElementById(`new_${key}`).checked;
+        if (document.getElementById(`old_${key}`)) document.getElementById(`old_${key}`).checked = val;
+        if (document.getElementById(`dual_${key}`)) document.getElementById(`dual_${key}`).checked = val;
+    } else if (['acs', 'pci_cabg', 'mi_1y', 'mi_recurrent', 'multivessel_cad', 'carotid', 'plaque', 'ckd', 'cac'].includes(key)) {
+        const val = document.getElementById(`new_${key}`).checked;
+        if (document.getElementById(`dual_${key}`)) document.getElementById(`dual_${key}`).checked = val;
+        // 若勾選任一 CAD 相關（ACS, PCI, MI, 多支冠脈病變），舊制表二均屬 CAD (第一類)
+        if (['acs', 'pci_cabg', 'mi_1y', 'mi_recurrent', 'multivessel_cad'].includes(key) && val) {
+            if (document.getElementById('old_cad')) document.getElementById('old_cad').checked = true;
+        }
+    } else if (['htn', 'smoker', 'early_cad', 'low_hdl', 'metabolic_syndrome'].includes(key)) {
+        const val = document.getElementById(`new_${key}`).checked;
+        if (document.getElementById(`old_${key}`)) document.getElementById(`old_${key}`).checked = val;
+        if (document.getElementById(`dual_${key}`)) document.getElementById(`dual_${key}`).checked = val;
+    } else if (['age', 'gender', 'tc', 'ldl', 'hdl', 'tg'].includes(key)) {
+        const val = document.getElementById(`new_${key}`).value;
+        if (document.getElementById(`old_${key}`)) document.getElementById(`old_${key}`).value = val;
+        if (document.getElementById(`dual_${key}`)) document.getElementById(`dual_${key}`).value = val;
+    }
+}
+
+function syncFromDual(key) {
+    if (['cad', 'cvd', 'pad', 'dm', 'htn', 'smoker', 'early_cad', 'low_hdl'].includes(key)) {
+        const val = document.getElementById(`dual_${key}`).checked;
+        if (document.getElementById(`old_${key}`)) document.getElementById(`old_${key}`).checked = val;
+        if (document.getElementById(`new_${key}`)) document.getElementById(`new_${key}`).checked = val;
+    } else if (key === 'age' || key === 'gender' || key === 'tc' || key === 'ldl' || key === 'hdl' || key === 'tg') {
+        const val = document.getElementById(`dual_${key}`).value;
+        if (document.getElementById(`old_${key}`)) document.getElementById(`old_${key}`).value = val;
+        if (document.getElementById(`new_${key}`)) document.getElementById(`new_${key}`).value = val;
+    } else if (['acs', 'pci_cabg', 'mi_1y', 'mi_recurrent', 'multivessel_cad', 'carotid', 'plaque', 'ckd', 'cac', 'metabolic_syndrome'].includes(key)) {
+        const val = document.getElementById(`dual_${key}`).checked;
+        if (document.getElementById(`new_${key}`)) document.getElementById(`new_${key}`).checked = val;
+        // 若勾選任一 CAD 相關，舊制表二均屬 CAD (第一類)
+        if (['acs', 'pci_cabg', 'mi_1y', 'mi_recurrent', 'multivessel_cad'].includes(key) && val) {
+            if (document.getElementById('old_cad')) document.getElementById('old_cad').checked = true;
+        }
+    }
+}
+
+function autoRecalc() {
+    const resultBox = document.getElementById('result');
+    if (resultBox && resultBox.style.display === 'block') {
+        if (currentMode === 'old') evaluateOldSystem(false);
+        else if (currentMode === 'new') evaluateNewSystem(false);
+        else evaluateDualTrack(false);
+    }
+}
+
 function copyToClipboard() {
     const copyText = document.getElementById("soap-note");
     copyText.select();
@@ -260,7 +894,7 @@ function copyToClipboard() {
     
     const btn = document.getElementById("copy-btn-el");
     const originalText = btn.innerText;
-    btn.innerText = "已複製！";
+    btn.innerText = "已複製 SOAP 病歷！";
     btn.classList.add("success");
     setTimeout(() => {
         btn.innerText = originalText;
@@ -268,272 +902,672 @@ function copyToClipboard() {
     }, 2000);
 }
 
-function evaluateNHI() {
-    const checked = id => document.getElementById(id).checked;
-    const numberValue = id => {
-        const value = parseFloat(document.getElementById(id).value);
-        return Number.isFinite(value) ? value : null;
-    };
+// 抽取血脂數值並執行四選三推算
+function getLipidValues(prefix) {
+    const ids = ['tc', 'tg', 'hdl', 'ldl'];
+    const values = {};
+    let missingId = null;
+    let filledCount = 0;
+    let invalid = false;
 
-    const acs = checked('acs');
-    const pci = checked('pci_cabg');
-    const cvd = checked('cvd');
-    const dm = checked('dm');
-    const pad = checked('pad');
-    const carotid = checked('carotid');
-    const age = numberValue('age');
-    const gender = document.getElementById('gender').value;
-    const htn = checked('htn');
-    const smoker = checked('smoker');
-    const earlyCad = checked('early_cad');
-    const metabolicSyndrome = checked('metabolic_syndrome');
-    // 四項血脂任填三項即可用 Friedewald 公式推算缺少的一項。
-    // 推算值僅供本頁估算；健保申報仍應以檢驗報告及完整血脂資料佐證。
-    const lipidIds = ['tc', 'tg', 'hdl', 'ldl'];
-    const lipidValues = {};
-    let lipidMissingId = null;
-    let lipidFilledCount = 0;
-    let lipidInvalid = false;
-    lipidIds.forEach(id => {
-        const raw = document.getElementById(id).value.trim();
+    ids.forEach(id => {
+        const input = document.getElementById(`${prefix}_${id}`);
+        const raw = input.value.trim();
         if (raw === '') {
-            lipidMissingId = id;
+            missingId = id;
             return;
         }
-        const value = parseFloat(raw);
-        const upperLimit = id === 'tg' ? 10000 : id === 'hdl' ? 300 : 1000;
-        if (!Number.isFinite(value) || value < 0 || value > upperLimit) {
-            lipidInvalid = true;
+        const val = parseFloat(raw);
+        const upper = id === 'tg' ? 10000 : id === 'hdl' ? 300 : 1000;
+        if (!Number.isFinite(val) || val < 0 || val > upper) {
+            invalid = true;
             return;
         }
-        lipidValues[id] = value;
-        lipidFilledCount++;
+        values[id] = val;
+        filledCount++;
     });
-    let calculatedLipidId = null;
-    if (lipidFilledCount === 3 && lipidMissingId) {
-        if (lipidMissingId !== 'tg' && lipidValues.tg >= 400) {
+
+    let calculatedId = null;
+    if (filledCount === 3 && missingId) {
+        if (missingId !== 'tg' && values.tg >= 400) {
             alert('TG ≥ 400 mg/dL 時不適用 Friedewald 公式，請直接測定 LDL-C。');
-            return;
+            return null;
         }
-        let calculatedValue;
-        if (lipidMissingId === 'ldl') calculatedValue = lipidValues.tc - lipidValues.hdl - lipidValues.tg / 5;
-        if (lipidMissingId === 'tc') calculatedValue = lipidValues.ldl + lipidValues.hdl + lipidValues.tg / 5;
-        if (lipidMissingId === 'hdl') calculatedValue = lipidValues.tc - lipidValues.ldl - lipidValues.tg / 5;
-        if (lipidMissingId === 'tg') calculatedValue = (lipidValues.tc - lipidValues.hdl - lipidValues.ldl) * 5;
-        if (!Number.isFinite(calculatedValue) || calculatedValue < 0 || (lipidMissingId === 'tg' && calculatedValue >= 400)) {
-            alert('輸入的三項血脂數值彼此不一致，無法得到有效結果；TG ≥400 mg/dL 時請直接測定 LDL-C。');
-            return;
+        let calcVal;
+        if (missingId === 'ldl') calcVal = values.tc - values.hdl - values.tg / 5;
+        if (missingId === 'tc') calcVal = values.ldl + values.hdl + values.tg / 5;
+        if (missingId === 'hdl') calcVal = values.tc - values.ldl - values.tg / 5;
+        if (missingId === 'tg') calcVal = (values.tc - values.hdl - values.ldl) * 5;
+
+        if (!Number.isFinite(calcVal) || calcVal < 0 || (missingId === 'tg' && calcVal >= 400)) {
+            alert('輸入的三項血脂數值不一致或反推為負值/超標；TG ≥400 mg/dL 時請直接測定 LDL-C。');
+            return null;
         }
-        lipidValues[lipidMissingId] = Math.round(calculatedValue * 10) / 10;
-        document.getElementById(lipidMissingId).value = lipidValues[lipidMissingId];
-        document.getElementById(lipidMissingId).classList.add('calculated');
-        calculatedLipidId = lipidMissingId;
+        const rounded = Math.round(calcVal * 10) / 10;
+        values[missingId] = rounded;
+        ['old', 'new', 'dual'].forEach(p => {
+            const inp = document.getElementById(`${p}_${missingId}`);
+            if (inp) {
+                inp.value = rounded;
+                inp.classList.add('calculated');
+            }
+        });
+        calculatedId = missingId;
     }
 
-    const ldl = lipidValues.ldl ?? null;
-    const tc = lipidValues.tc ?? null;
-    const hdl = lipidValues.hdl ?? null;
-    const tg = lipidValues.tg ?? null;
-    const invalid = age === null || age < 18 || age > 120 || lipidInvalid || lipidFilledCount < 3 ||
-        ldl === null || (tc !== null && hdl !== null && tc < hdl);
-    if (invalid) {
-        alert('請輸入有效資料：年齡 18–120 歲，TC、TG、HDL-C、LDL-C 請至少填寫三項且數值須合理；若填寫 TC 與 HDL-C，TC 不得小於 HDL-C。');
-        return;
-    }
+    return {
+        tc: values.tc ?? null,
+        ldl: values.ldl ?? null,
+        hdl: values.hdl ?? null,
+        tg: values.tg ?? null,
+        calculatedId,
+        invalid,
+        filledCount
+    };
+}
 
-    const lowHdl = checked('low_hdl') || (hdl !== null && ((gender === 'male' && hdl < 40) || (gender === 'female' && hdl < 50)));
+// -------------------------------------------------------------
+// 舊制計算核心邏輯
+// -------------------------------------------------------------
+function calculateOldCore(data) {
+    const { cad, cvd, pad, dm, age, gender, htn, smoker, earlyCad, lowHdlChecked, tc, ldl, hdl, tg } = data;
+
+    const hasAscvdOrDm = cad || cvd || pad || dm;
+    // 依健保 2.6.1 條文明文規定：HDL-C 小於 40 mg/dL (不分性別)
+    const lowHdl = lowHdlChecked || (hdl !== null && hdl < 40);
+    const ageRisk = (gender === 'male' && age >= 45) || (gender === 'female' && age >= 55);
+
     let rfCount = 0;
     if (htn) rfCount++;
-    if (gender === 'male' && age >= 45) rfCount++;
-    if (gender === 'female' && age >= 55) rfCount++;
+    if (smoker) rfCount++;
+    if (earlyCad) rfCount++;
+    if (lowHdl) rfCount++;
+    if (ageRisk) rfCount++;
+
+    let category = "";
+    let tcThreshold = null;
+    let ldlThreshold = 190;
+    let tcTarget = null;
+    let ldlTarget = 160;
+    let lifestyleNeeded = true;
+
+    if (hasAscvdOrDm) {
+        category = "第一類：有心血管疾病或糖尿病";
+        tcThreshold = 160;
+        ldlThreshold = 100;
+        tcTarget = 160;
+        ldlTarget = 100;
+        lifestyleNeeded = false;
+    } else if (rfCount >= 2) {
+        category = `第二類：無心血管疾病/DM，有 ≧2 項危險因子 (${rfCount}項)`;
+        tcThreshold = 200;
+        ldlThreshold = 130;
+        tcTarget = 200;
+        ldlTarget = 130;
+        lifestyleNeeded = true;
+    } else if (rfCount === 1) {
+        category = "第三類：無心血管疾病/DM，有 1 項危險因子";
+        tcThreshold = 240;
+        ldlThreshold = 160;
+        tcTarget = 240;
+        ldlTarget = 160;
+        lifestyleNeeded = true;
+    } else {
+        category = "第四類：無心血管疾病/DM，0 項危險因子";
+        tcThreshold = null; // 健保 2.6.1 規定：0 項危險因子僅認 LDL-C ≧ 190 mg/dL，無 TC 門檻
+        ldlThreshold = 190;
+        tcTarget = null;
+        ldlTarget = 160;
+        lifestyleNeeded = true;
+    }
+
+    // 舊制指標：第一至三類為 TC 達標 OR LDL 達標；第四類僅認 LDL-C ≧ 190
+    const tcPass = tcThreshold !== null && tc !== null && tc >= tcThreshold;
+    const ldlPass = ldl !== null && ldl >= ldlThreshold;
+    const eligible = tcPass || ldlPass;
+
+    let passReason = "";
+    if (tcThreshold === null) {
+        if (ldlPass) passReason = `LDL-C (${ldl}) ≧ 190 mg/dL 達標 (0項危險因子僅能以 LDL-C 判定)`;
+        else passReason = `LDL-C (${ldl !== null ? ldl : '未填'}) 未達 190 mg/dL (0項危險因子僅認 LDL-C)`;
+    } else {
+        if (tcPass && ldlPass) passReason = `TC (${tc}) ≧ ${tcThreshold} 且 LDL-C (${ldl}) ≧ ${ldlThreshold} (雙達標)`;
+        else if (ldlPass) passReason = `LDL-C (${ldl}) ≧ ${ldlThreshold} 達標 (TC 未達或未檢)`;
+        else if (tcPass) passReason = `TC (${tc}) ≧ ${tcThreshold} 達標 (LDL-C 未達或未檢)`;
+        else passReason = `TC 未達 ${tcThreshold} 且 LDL-C 未達 ${ldlThreshold}`;
+    }
+
+    return {
+        category,
+        tcThreshold,
+        ldlThreshold,
+        tcTarget,
+        ldlTarget,
+        lifestyleNeeded,
+        eligible,
+        passReason,
+        rfCount,
+        hasAscvdOrDm
+    };
+}
+
+// -------------------------------------------------------------
+// 新制計算核心邏輯 (115/9/1)
+// -------------------------------------------------------------
+function calculateNewCore(data) {
+    const { cad, acs, pci, mi1y, miRecurrent, multivesselCad, pad, carotid, plaque, cvd, dm, ckd, cac, age, gender, htn, smoker, earlyCad, lowHdlChecked, metabolicSyndrome, tc, ldl, hdl, tg } = data;
+
+    const lowHdl = lowHdlChecked || (hdl !== null && ((gender === 'male' && hdl < 40) || (gender === 'female' && hdl < 50)));
+    const ageRisk = (gender === 'male' && age >= 45) || (gender === 'female' && age >= 55);
+
+    let rfCount = 0;
+    if (htn) rfCount++;
+    if (ageRisk) rfCount++;
     if (earlyCad) rfCount++;
     if (lowHdl) rfCount++;
     if (smoker) rfCount++;
     if (metabolicSyndrome) rfCount++;
 
-    const hasCad = checked('cad') || acs || pci;
-    const miWithinYear = checked('mi_1y');
-    const recurrentMi = checked('mi_recurrent');
-    const multivesselCad = checked('multivessel_cad');
-    const extreme = (hasCad && (miWithinYear || recurrentMi || multivesselCad || (acs && dm) || pad || carotid)) ||
+    const hasCad = cad || acs || pci || mi1y || miRecurrent || multivesselCad;
+    const hasAscvd = hasCad || cvd || pad || carotid || plaque;
+    const extreme = (hasCad && (mi1y || miRecurrent || multivesselCad || (acs && dm) || pad || carotid)) ||
         (pad && (hasCad || carotid));
-    const veryHigh = !extreme && (acs || pci || cvd || pad || carotid || checked('plaque'));
-    const high = !extreme && !veryHigh && (dm || checked('ckd') || checked('cac') || ldl >= 190);
+    const veryHigh = !extreme && hasAscvd;
+    const high = !extreme && !veryHigh && (dm || ckd || cac || (ldl !== null && ldl >= 190));
 
     let category = "";
-    let ldl_threshold = 160;
-    let ldl_target = 160;
-    let non_hdl_target = null;
-    let lifestyle_needed = true;
+    let ldlThreshold = 160;
+    let ldlTarget = 160;
+    let nonHdlTarget = null;
+    let lifestyleNeeded = true;
     let treatmentPlan = "";
+
     if (extreme) {
-        category = "極高風險";
-        ldl_threshold = 55; ldl_target = 55; non_hdl_target = 85; lifestyle_needed = false;
-        treatmentPlan = "中至高強度 statin，或依基線血脂與臨床狀況合併 ezetimibe。";
+        category = "極高風險 (Extreme Risk)";
+        ldlThreshold = 55; ldlTarget = 55; nonHdlTarget = 85; lifestyleNeeded = false;
+        treatmentPlan = "中至高強度 statin，或依基線血脂與臨床狀況合併 ezetimibe（初始評估追蹤期 6–8 週）。";
     } else if (veryHigh) {
-        category = "非常高風險";
-        ldl_threshold = 70; ldl_target = 70; non_hdl_target = 100; lifestyle_needed = false;
-        treatmentPlan = "中至高強度 statin，或依基線血脂與臨床狀況合併 ezetimibe。";
+        category = "非常高風險 (Very High Risk)";
+        ldlThreshold = 70; ldlTarget = 70; nonHdlTarget = 100; lifestyleNeeded = false;
+        treatmentPlan = "中至高強度 statin，或依基線血脂與臨床狀況合併 ezetimibe（初始評估追蹤期 6–8 週）。";
     } else if (high) {
-        category = "高風險";
-        ldl_threshold = 100; ldl_target = 100; non_hdl_target = 130; lifestyle_needed = false;
-        treatmentPlan = "中至高強度 statin 或合併 ezetimibe，並行生活型態調整。";
+        category = "高風險 (High Risk)";
+        ldlThreshold = 100; ldlTarget = 100; nonHdlTarget = 130; lifestyleNeeded = false;
+        treatmentPlan = "中至高強度 statin 或合併 ezetimibe，並行生活型態調整（初始評估追蹤期 6–8 週）。";
     } else if (rfCount >= 2) {
-        category = "中風險（≥2 項危險因子）";
-        ldl_threshold = 115; ldl_target = 115; non_hdl_target = 145;
-        treatmentPlan = "先完成 3–6 個月生活型態改變；未達標後給予中強度 statin。";
+        category = `中風險 (≥2 項危險因子：${rfCount}項)`;
+        ldlThreshold = 115; ldlTarget = 115; nonHdlTarget = 145; lifestyleNeeded = true;
+        treatmentPlan = "先完成 3–6 個月生活型態改變；未達標後給予中強度 statin（後續評估 6–8 週）。";
     } else if (rfCount === 1) {
-        category = "低風險（1 項危險因子）";
-        ldl_threshold = 130; ldl_target = 130; non_hdl_target = 160;
-        treatmentPlan = "先完成 3–6 個月生活型態改變；未達標後給予中強度 statin。";
+        category = "低風險 (1 項危險因子)";
+        ldlThreshold = 130; ldlTarget = 130; nonHdlTarget = 160; lifestyleNeeded = true;
+        treatmentPlan = "先完成 3–6 個月生活型態改變；未達標後給予中強度 statin（後續評估 6–8 週）。";
     } else {
         category = "0 項心血管危險因子";
-        treatmentPlan = "先完成 3–6 個月生活型態改變；未達標後給予中強度 statin。";
+        ldlThreshold = 160; ldlTarget = 160; nonHdlTarget = null; lifestyleNeeded = true;
+        treatmentPlan = "先完成 3–6 個月生活型態改變；未達標後給予中強度 statin（後續評估 6–8 週）。";
     }
 
-    // 顯示結果
-    const resultBox = document.getElementById('result');
-    resultBox.style.display = 'block';
-    document.getElementById('risk-category').innerText = category;
-    
-    const thresholdText = `LDL-C ≧ ${ldl_threshold} mg/dL`;
-    document.getElementById('threshold-val').innerText = thresholdText;
-    
-    const targetText = non_hdl_target === null
-        ? `LDL-C < ${ldl_target}`
-        : `LDL-C < ${ldl_target} / non-HDL-C < ${non_hdl_target}`;
-    document.getElementById('target-val').innerText = targetText;
+    const eligible = ldl !== null && ldl >= ldlThreshold;
+    const passReason = eligible
+        ? `LDL-C (${ldl}) ≧ ${ldlThreshold} mg/dL 達標`
+        : `LDL-C (${ldl === null ? '--' : ldl}) 未達 ${ldlThreshold} mg/dL`;
 
-    const status = document.getElementById('eligibility-status');
-    const copyArea = document.getElementById('copy-area');
-    const isEligible = ldl >= ldl_threshold;
+    return {
+        category,
+        ldlThreshold,
+        ldlTarget,
+        nonHdlTarget,
+        lifestyleNeeded,
+        treatmentPlan,
+        eligible,
+        passReason,
+        rfCount,
+        extreme,
+        veryHigh,
+        high
+    };
+}
 
-    // TG 降脂藥物給付表（與 statin/LDL-C 判定分開）
+// -------------------------------------------------------------
+// TG 獨立給付評估 (新舊制原則相通)
+// -------------------------------------------------------------
+function evaluateTgCore(tg, tc, hdl, hasCvdOrDm) {
     const tgStatus = document.getElementById('tg-status');
     const tgDetail = document.getElementById('tg-detail');
-    const hasCvdForTg = hasCad || cvd || pad || carotid || checked('plaque');
-    const tgHasCvdOrDm = hasCvdForTg || dm;
+    if (!tgStatus || !tgDetail) return;
+
     if (tg === null) {
         tgStatus.innerText = "尚未輸入 TG，未進行 TG 給付判定。";
         tgStatus.className = "tg-status pending";
         tgDetail.innerText = "請填入 TG；若 TG ≥200 mg/dL，另需 TC 與 HDL-C 才能判定 TC/HDL-C 比值條件。";
-    } else {
-        const tgRatioOrHdlCriterion = hdl !== null && (hdl < 40 || (tc !== null && hdl > 0 && tc / hdl > 5));
-        const tgSevereNoCvd = !tgHasCvdOrDm && tg >= 500;
-        const tgModerateThreshold = tg >= 200 && tgRatioOrHdlCriterion;
-        let tgEligible = false;
-        let tgTarget = "TG < 200 mg/dL";
-        let tgReason = "";
+        return;
+    }
 
-        if (tgSevereNoCvd) {
-            tgEligible = true;
-            tgTarget = "TG < 500 mg/dL";
-            tgReason = "無心血管疾病／糖尿病且 TG ≥500 mg/dL，藥物與生活型態調整可並行。";
-        } else if (tg >= 200) {
-            if (tc === null || hdl === null) {
-                tgStatus.innerText = "TG 條件資料不足，無法完成判定";
-                tgStatus.className = "tg-status incomplete";
-                tgDetail.innerText = "TG ≥200 mg/dL 時，請補填 TC 與 HDL-C，以判定 TC/HDL-C >5 或 HDL-C <40 mg/dL。";
-            } else if (!tgModerateThreshold) {
-                tgStatus.innerText = "目前未達 TG 降脂藥物起始標準";
-                tgStatus.className = "tg-status not-eligible";
-                tgDetail.innerText = "TG 雖 ≥200 mg/dL，但未符合 TC/HDL-C >5 或 HDL-C <40 mg/dL 條件。";
-            } else {
-                tgEligible = true;
-                tgReason = tgHasCvdOrDm
-                    ? "有心血管疾病或糖尿病，藥物與生活型態調整可並行。"
-                    : "無心血管疾病，給藥前應有 3–6 個月非藥物治療紀錄。";
-            }
-        } else {
+    const tgRatioOrHdlCriterion = hdl !== null && (hdl < 40 || (tc !== null && hdl > 0 && tc / hdl > 5));
+    let tgEligible = false;
+    let tgTarget = "TG < 200 mg/dL";
+    let tgReason = "";
+
+    if (tg >= 500) {
+        tgEligible = true;
+        tgTarget = "TG < 500 mg/dL (防範急性胰臟炎，後續以 <200 為目標)";
+        tgReason = "TG ≧ 500 mg/dL 為防範急性胰臟炎，藥物與非藥物治療可同時進行。";
+    } else if (tg >= 200) {
+        if (tc === null || hdl === null) {
+            tgStatus.innerText = "TG 條件資料不足，無法完成判定";
+            tgStatus.className = "tg-status incomplete";
+            tgDetail.innerText = "TG 介於 200–499 mg/dL 時，請補填 TC 與 HDL-C，以判定是否符合 TC/HDL-C > 5 或 HDL-C < 40 mg/dL 附加條件。";
+            return;
+        } else if (!tgRatioOrHdlCriterion) {
             tgStatus.innerText = "目前未達 TG 降脂藥物起始標準";
             tgStatus.className = "tg-status not-eligible";
-            tgDetail.innerText = "目前 TG 未達 ≥200 mg/dL（且 TC/HDL-C 或 HDL-C 條件）或無心血管疾病時的 TG ≥500 mg/dL 門檻。";
+            tgDetail.innerText = `TG 雖達 ${tg} mg/dL，但未符合「TC/HDL-C > 5 (目前: ${(tc/hdl).toFixed(2)})」或「HDL-C < 40 mg/dL (目前: ${hdl})」附加條件。`;
+            return;
+        } else {
+            tgEligible = true;
+            tgReason = hasCvdOrDm
+                ? "有心血管疾病或糖尿病（合併 TC/HDL-C > 5 或 HDL-C < 40），藥物與非藥物治療可並行。"
+                : "無心血管疾病（合併 TC/HDL-C > 5 或 HDL-C < 40），給藥前應有 3–6 個月非藥物治療紀錄。";
         }
-
-        if (tgEligible) {
-            tgStatus.innerText = "符合 TG 降脂藥物起始評估條件";
-            tgStatus.className = "tg-status eligible";
-            tgDetail.innerHTML = `<strong>起始條件：</strong> TG ≥ ${tgSevereNoCvd ? 500 : 200} mg/dL；<strong>治療目標：</strong> ${tgTarget}。${tgReason}`;
-        }
+    } else {
+        tgStatus.innerText = "目前未達 TG 降脂藥物起始標準";
+        tgStatus.className = "tg-status not-eligible";
+        tgDetail.innerText = `目前 TG (${tg} mg/dL) 未達 ≧ 200 mg/dL 之起始給付門檻。`;
+        return;
     }
-    
-    if (isEligible) {
-        status.innerText = calculatedLipidId === 'ldl'
-            ? "符合健保給付起始標準（LDL-C 為推算值，請以實測報告佐證）"
-            : "符合健保給付起始標準";
-        status.className = "status-msg eligible";
-        
-        // 產生病歷文字
-        let rfNames = [];
-        if (acs) rfNames.push("ACS");
-        if (checked('cad')) rfNames.push("CAD");
-        if (pci) rfNames.push("PCI/CABG history");
-        if (cvd) rfNames.push("Ischemic stroke/TIA");
-        if (dm) rfNames.push("Diabetes");
-        if (checked('ckd')) rfNames.push("CKD");
-        if (checked('cac')) rfNames.push("CAC >=400");
-        if (pad) rfNames.push("PAD");
-        if (carotid) rfNames.push("Carotid stenosis");
-        if (checked('plaque')) rfNames.push("Plaque >=50%");
-        if (miWithinYear) rfNames.push("MI within 1 year");
-        if (recurrentMi) rfNames.push("Recurrent MI");
-        if (multivesselCad) rfNames.push("Multivessel CAD");
-        if (htn) rfNames.push("Hypertension");
-        if (smoker) rfNames.push("Smoking");
-        if (earlyCad) rfNames.push("Early CAD family history");
-        if (lowHdl) rfNames.push("Low HDL-C");
-        if (metabolicSyndrome) rfNames.push("Metabolic syndrome");
-        if (gender === 'male' && age >= 45) rfNames.push("Age (Male >= 45)");
-        if (gender === 'female' && age >= 55) rfNames.push("Age (Female >= 55)");
 
-        let soap = `[Lipid Management Note]\n`;
+    if (tgEligible) {
+        tgStatus.innerText = "符合 TG 降脂藥物起始評估條件";
+        tgStatus.className = "tg-status eligible";
+        tgDetail.innerHTML = `<strong>起始條件：</strong>符合健保規定；<strong>治療目標：</strong> ${tgTarget}。<br>${tgReason}`;
+    }
+}
+
+// -------------------------------------------------------------
+// 1. 執行現行舊制評估
+// -------------------------------------------------------------
+function evaluateOldSystem(shouldScroll = true) {
+    const lipid = getLipidValues('old');
+    if (!lipid) return;
+
+    const age = parseFloat(document.getElementById('old_age').value);
+    const gender = document.getElementById('old_gender').value;
+
+    if (!Number.isFinite(age) || age < 18 || age > 120 || (lipid.ldl === null && lipid.tc === null)) {
+        alert('請輸入有效年齡 (18–120) 與至少一項總膽固醇 (TC) 或 LDL-C 檢驗數值。');
+        return;
+    }
+
+    const oldData = {
+        cad: document.getElementById('old_cad').checked,
+        cvd: document.getElementById('old_cvd').checked,
+        pad: document.getElementById('old_pad').checked,
+        dm: document.getElementById('old_dm').checked,
+        age,
+        gender,
+        htn: document.getElementById('old_htn').checked,
+        smoker: document.getElementById('old_smoker').checked,
+        earlyCad: document.getElementById('old_early_cad').checked,
+        lowHdlChecked: document.getElementById('old_low_hdl').checked,
+        tc: lipid.tc,
+        ldl: lipid.ldl,
+        hdl: lipid.hdl,
+        tg: lipid.tg
+    };
+
+    const oldRes = calculateOldCore(oldData);
+
+    // 也同時在背景計算新制以更新對照卡
+    const newData = {
+        cad: oldData.cad,
+        acs: document.getElementById('new_acs').checked,
+        pci: document.getElementById('new_pci_cabg').checked,
+        mi1y: document.getElementById('new_mi_1y').checked,
+        miRecurrent: document.getElementById('new_mi_recurrent').checked,
+        multivesselCad: document.getElementById('new_multivessel_cad').checked,
+        pad: oldData.pad,
+        carotid: document.getElementById('new_carotid').checked,
+        plaque: document.getElementById('new_plaque').checked,
+        cvd: oldData.cvd,
+        dm: oldData.dm,
+        ckd: document.getElementById('new_ckd').checked,
+        cac: document.getElementById('new_cac').checked,
+        age,
+        gender,
+        htn: oldData.htn,
+        smoker: oldData.smoker,
+        earlyCad: oldData.earlyCad,
+        lowHdlChecked: oldData.lowHdlChecked,
+        metabolicSyndrome: document.getElementById('new_metabolic_syndrome').checked,
+        tc: lipid.tc,
+        ldl: lipid.ldl,
+        hdl: lipid.hdl,
+        tg: lipid.tg
+    };
+    const newRes = calculateNewCore(newData);
+
+    renderResult({
+        mode: 'old',
+        oldRes,
+        newRes,
+        lipid,
+        age,
+        gender,
+        shouldScroll
+    });
+}
+
+// -------------------------------------------------------------
+// 2. 執行 115/9/1 新制評估
+// -------------------------------------------------------------
+function evaluateNewSystem(shouldScroll = true) {
+    const lipid = getLipidValues('new');
+    if (!lipid) return;
+
+    const age = parseFloat(document.getElementById('new_age').value);
+    const gender = document.getElementById('new_gender').value;
+
+    if (!Number.isFinite(age) || age < 18 || age > 120 || lipid.ldl === null) {
+        alert('新制必須具備 LDL-C 檢驗數值（或填寫 TC、TG、HDL-C 自動推算）；請輸入有效年齡。');
+        return;
+    }
+
+    const newData = {
+        cad: document.getElementById('new_cad').checked,
+        acs: document.getElementById('new_acs').checked,
+        pci: document.getElementById('new_pci_cabg').checked,
+        mi1y: document.getElementById('new_mi_1y').checked,
+        miRecurrent: document.getElementById('new_mi_recurrent').checked,
+        multivesselCad: document.getElementById('new_multivessel_cad').checked,
+        pad: document.getElementById('new_pad').checked,
+        carotid: document.getElementById('new_carotid').checked,
+        plaque: document.getElementById('new_plaque').checked,
+        cvd: document.getElementById('new_cvd').checked,
+        dm: document.getElementById('new_dm').checked,
+        ckd: document.getElementById('new_ckd').checked,
+        cac: document.getElementById('new_cac').checked,
+        age,
+        gender,
+        htn: document.getElementById('new_htn').checked,
+        smoker: document.getElementById('new_smoker').checked,
+        earlyCad: document.getElementById('new_early_cad').checked,
+        lowHdlChecked: document.getElementById('new_low_hdl').checked,
+        metabolicSyndrome: document.getElementById('new_metabolic_syndrome').checked,
+        tc: lipid.tc,
+        ldl: lipid.ldl,
+        hdl: lipid.hdl,
+        tg: lipid.tg
+    };
+
+    const newRes = calculateNewCore(newData);
+
+    // 背景計算舊制
+    const oldData = {
+        cad: newData.cad || newData.acs || newData.pci || newData.mi1y || newData.miRecurrent || newData.multivesselCad,
+        cvd: newData.cvd,
+        pad: newData.pad,
+        dm: newData.dm,
+        age,
+        gender,
+        htn: newData.htn,
+        smoker: newData.smoker,
+        earlyCad: newData.earlyCad,
+        lowHdlChecked: newData.lowHdlChecked,
+        tc: lipid.tc,
+        ldl: lipid.ldl,
+        hdl: lipid.hdl,
+        tg: lipid.tg
+    };
+    const oldRes = calculateOldCore(oldData);
+
+    renderResult({
+        mode: 'new',
+        oldRes,
+        newRes,
+        lipid,
+        age,
+        gender,
+        shouldScroll
+    });
+}
+
+// -------------------------------------------------------------
+// 3. 執行雙軌對照同步評估
+// -------------------------------------------------------------
+function evaluateDualTrack(shouldScroll = true) {
+    const lipid = getLipidValues('dual');
+    if (!lipid) return;
+
+    const age = parseFloat(document.getElementById('dual_age').value);
+    const gender = document.getElementById('dual_gender').value;
+
+    if (!Number.isFinite(age) || age < 18 || age > 120 || (lipid.ldl === null && lipid.tc === null)) {
+        alert('請輸入有效年齡與至少一項血脂數值。');
+        return;
+    }
+
+    const dualCad = document.getElementById('dual_cad').checked;
+    const dualAcs = document.getElementById('dual_acs').checked;
+    const dualPci = document.getElementById('dual_pci_cabg').checked;
+    const dualMi1y = document.getElementById('dual_mi_1y').checked;
+    const dualMiRecurrent = document.getElementById('dual_mi_recurrent').checked;
+    const dualMultivesselCad = document.getElementById('dual_multivessel_cad').checked;
+    const dualCvd = document.getElementById('dual_cvd').checked;
+    const dualPad = document.getElementById('dual_pad').checked;
+    const dualDm = document.getElementById('dual_dm').checked;
+
+    const oldData = {
+        cad: dualCad || dualAcs || dualPci || dualMi1y || dualMiRecurrent || dualMultivesselCad,
+        cvd: dualCvd,
+        pad: dualPad,
+        dm: dualDm,
+        age,
+        gender,
+        htn: document.getElementById('dual_htn').checked,
+        smoker: document.getElementById('dual_smoker').checked,
+        earlyCad: document.getElementById('dual_early_cad').checked,
+        lowHdlChecked: document.getElementById('dual_low_hdl').checked,
+        tc: lipid.tc,
+        ldl: lipid.ldl,
+        hdl: lipid.hdl,
+        tg: lipid.tg
+    };
+    const oldRes = calculateOldCore(oldData);
+
+    const newData = {
+        cad: dualCad,
+        acs: dualAcs,
+        pci: dualPci,
+        mi1y: document.getElementById('dual_mi_1y').checked,
+        miRecurrent: document.getElementById('dual_mi_recurrent').checked,
+        multivesselCad: document.getElementById('dual_multivessel_cad').checked,
+        pad: dualPad,
+        carotid: document.getElementById('dual_carotid').checked,
+        plaque: document.getElementById('dual_plaque').checked,
+        cvd: dualCvd,
+        dm: dualDm,
+        ckd: document.getElementById('dual_ckd').checked,
+        cac: document.getElementById('dual_cac').checked,
+        age,
+        gender,
+        htn: oldData.htn,
+        smoker: oldData.smoker,
+        earlyCad: oldData.earlyCad,
+        lowHdlChecked: oldData.lowHdlChecked,
+        metabolicSyndrome: document.getElementById('dual_metabolic_syndrome').checked,
+        tc: lipid.tc,
+        ldl: lipid.ldl,
+        hdl: lipid.hdl,
+        tg: lipid.tg
+    };
+    const newRes = calculateNewCore(newData);
+
+    renderResult({
+        mode: 'dual',
+        oldRes,
+        newRes,
+        lipid,
+        age,
+        gender,
+        shouldScroll
+    });
+}
+
+// -------------------------------------------------------------
+// 結果渲染與 SOAP 生成
+// -------------------------------------------------------------
+function renderResult(param) {
+    const { mode, oldRes, newRes, lipid, age, gender, shouldScroll } = param;
+    const resultBox = document.getElementById('result');
+    resultBox.style.display = 'block';
+
+    // 1. 填寫雙軌對照卡
+    const compOldBadge = document.getElementById('comp-old-badge');
+    const compNewBadge = document.getElementById('comp-new-badge');
+    const compOldCol = document.getElementById('comp-col-old');
+    const compNewCol = document.getElementById('comp-col-new');
+    const compOldBody = document.getElementById('comp-old-body');
+    const compNewBody = document.getElementById('comp-new-body');
+    const compDiffNote = document.getElementById('comp-diff-note');
+
+    compOldBadge.className = `comp-badge ${oldRes.eligible ? 'badge-eligible' : 'badge-not-eligible'}`;
+    compOldBadge.innerText = oldRes.eligible ? '✅ 符合表二給付' : '❌ 未達表二標準';
+    compOldCol.className = `comp-col ${oldRes.eligible ? 'highlight-match' : ''}`;
+    const oldThreshStr = oldRes.tcThreshold ? `TC ≧ ${oldRes.tcThreshold} 或 LDL-C ≧ ${oldRes.ldlThreshold} mg/dL` : `LDL-C ≧ ${oldRes.ldlThreshold} mg/dL (無 TC 門檻)`;
+    const oldTargetStr = oldRes.tcTarget ? `TC &lt; ${oldRes.tcTarget} 且/或 LDL-C &lt; ${oldRes.ldlTarget}` : `LDL-C &lt; ${oldRes.ldlTarget}`;
+    compOldBody.innerHTML = `
+        <div><strong>分組：</strong>${oldRes.category}</div>
+        <div><strong>門檻：</strong>${oldThreshStr}</div>
+        <div><strong>目標：</strong>${oldTargetStr}</div>
+        <div><strong>審查判定：</strong>${oldRes.passReason}</div>
+        <div><strong>生活型態：</strong>${oldRes.lifestyleNeeded ? '需先有 3–6 個月非藥物治療紀錄' : '可與藥物治療並行'}</div>
+    `;
+
+    compNewBadge.className = `comp-badge ${newRes.eligible ? 'badge-eligible' : 'badge-not-eligible'}`;
+    compNewBadge.innerText = newRes.eligible ? '✅ 符合表一給付' : '❌ 未達表一標準';
+    compNewCol.className = `comp-col ${newRes.eligible ? 'highlight-match' : ''}`;
+    compNewBody.innerHTML = `
+        <div><strong>分級：</strong>${newRes.category}</div>
+        <div><strong>門檻：</strong>LDL-C ≧ ${newRes.ldlThreshold} mg/dL</div>
+        <div><strong>目標：</strong>LDL-C &lt; ${newRes.ldlTarget}${newRes.nonHdlTarget ? ` / non-HDL &lt; ${newRes.nonHdlTarget}` : ''}</div>
+        <div><strong>審查判定：</strong>${newRes.passReason}</div>
+        <div><strong>生活型態：</strong>${newRes.lifestyleNeeded ? '需先有 3–6 個月生活型態改變紀錄' : '可與藥物治療並行'}</div>
+    `;
+
+    // 雙軌差異分析
+    let diffHtml = "";
+    if (oldRes.eligible && newRes.eligible) {
+        diffHtml = `💡 <strong>雙軌一致符合給付：</strong>病患在表二（特定品項/原規定）與表一（115/9/1新制）皆符合健保給付！表二符合「${oldRes.category}」，表一歸入「${newRes.category}」。新制門檻與治療目標更積極，開立表一或表二藥品皆合規。`;
+    } else if (!oldRes.eligible && newRes.eligible) {
+        diffHtml = `🎉 <strong>表一新制擴大受惠：</strong>病患在表二特定品項門檻下<strong>未達標</strong>，但在表一 115/9/1 新制下<strong>符合健保給付</strong>！主因為新制下修門檻（本例自表二 ${oldRes.ldlThreshold} 下修至 ${newRes.ldlThreshold} mg/dL）或將 CKD/斑塊納入考量，若開立表一一般品項藥物可獲得健保給付。`;
+    } else if (oldRes.eligible && !newRes.eligible) {
+        diffHtml = `⚠️ <strong>表二符合但表一未達：</strong>病患在表二特定品項下符合給付（${oldRes.passReason}）；但表一新制取消「單憑 TC 達標即給付」且全面看 LDL-C，在 LDL-C 尚未達到新制門檻（≧ ${newRes.ldlThreshold} mg/dL）時開立表一品項暫不給付。若開立表二特定品項藥品則符合給付規定。`;
+    } else {
+        diffHtml = `ℹ️ <strong>雙軌皆未達給付門檻：</strong>病患在表一與表二下均未達起始用藥門檻。依規範應持續進行 3–6 個月飲食、運動生活型態控制，並定期複檢血脂。`;
+    }
+    compDiffNote.innerHTML = diffHtml;
+
+    // 2. 主結果面板渲染
+    const riskCatEl = document.getElementById('risk-category');
+    const threshValEl = document.getElementById('threshold-val');
+    const targetValEl = document.getElementById('target-val');
+    const statusEl = document.getElementById('eligibility-status');
+    const copyArea = document.getElementById('copy-area');
+
+    let mainTitle = "";
+    let mainThresh = "";
+    let mainTarget = "";
+    let isMainEligible = false;
+    let mainStatusTxt = "";
+
+    if (mode === 'old') {
+        isMainEligible = oldRes.eligible;
+        mainTitle = `【表二：特定品項 (原規定)】${oldRes.category}`;
+        mainThresh = oldRes.tcThreshold ? `TC ≧ ${oldRes.tcThreshold} 或 LDL-C ≧ ${oldRes.ldlThreshold} mg/dL` : `LDL-C ≧ ${oldRes.ldlThreshold} mg/dL (0項危險因子僅認 LDL)`;
+        mainTarget = oldRes.tcTarget ? `TC < ${oldRes.tcTarget} 且/或 LDL-C < ${oldRes.ldlTarget} mg/dL` : `LDL-C < ${oldRes.ldlTarget} mg/dL`;
+        mainStatusTxt = isMainEligible ? `符合表二特定品項給付標準 (${oldRes.passReason})` : `目前未達表二特定品項給付標準 (${oldRes.passReason})`;
+    } else if (mode === 'new') {
+        isMainEligible = newRes.eligible;
+        mainTitle = `【表一：115/9/1 新制】${newRes.category}`;
+        mainThresh = `LDL-C ≧ ${newRes.ldlThreshold} mg/dL`;
+        mainTarget = newRes.nonHdlTarget ? `LDL-C < ${newRes.ldlTarget} / non-HDL < ${newRes.nonHdlTarget}` : `LDL-C < ${newRes.ldlTarget}`;
+        mainStatusTxt = isMainEligible
+            ? (lipid.calculatedId === 'ldl' ? "符合表一新制給付標準 (LDL-C為推算值，申報需實測佐證)" : "符合表一 115/9/1 新制給付標準")
+            : `目前未達表一新制給付門檻 (目前 LDL-C: ${lipid.ldl === null ? '--' : lipid.ldl} < ${newRes.ldlThreshold})`;
+    } else {
+        isMainEligible = oldRes.eligible || newRes.eligible;
+        mainTitle = `雙軌審查：表二${oldRes.eligible ? '符合' : '未達'} ｜ 表一${newRes.eligible ? '符合' : '未達'}`;
+        const oldThreshShort = oldRes.tcThreshold ? `TC≥${oldRes.tcThreshold}/LDL≥${oldRes.ldlThreshold}` : `LDL≥${oldRes.ldlThreshold}`;
+        mainThresh = `表二(原規定): ${oldThreshShort} ｜ 表一(新制): LDL≥${newRes.ldlThreshold}`;
+        mainTarget = `表二(原規定): LDL<${oldRes.ldlTarget} ｜ 表一(新制): LDL<${newRes.ldlTarget}`;
+        if (oldRes.eligible && newRes.eligible) mainStatusTxt = "🎉 雙軌表一、表二皆符合健保給付標準！";
+        else if (newRes.eligible) mainStatusTxt = "✨ 符合表一 (115/9/1新制) 給付標準（表二特定品項尚未達標）";
+        else if (oldRes.eligible) mainStatusTxt = "📜 符合表二 (特定品項/原規定) 給付標準（表一標準更嚴，未達表一）";
+        else mainStatusTxt = "❌ 表一與表二皆未達健保給付標準";
+    }
+
+    riskCatEl.innerText = mainTitle;
+    threshValEl.innerText = mainThresh;
+    targetValEl.innerText = mainTarget;
+    statusEl.innerText = mainStatusTxt;
+    statusEl.className = `status-msg ${isMainEligible ? 'eligible' : 'not-eligible'}`;
+
+    // 3. TG 評估
+    const hasCvdOrDm = oldRes.hasAscvdOrDm;
+    evaluateTgCore(lipid.tg, lipid.tc, lipid.hdl, hasCvdOrDm);
+
+    // 4. 生成 SOAP Note
+    if (isMainEligible) {
+        copyArea.style.display = 'block';
+        const nonHdl = lipid.tc !== null && lipid.hdl !== null ? lipid.tc - lipid.hdl : null;
+
+        let soap = `[Lipid Management & NHI 2.6.1 Reimbursement Note]\n`;
         soap += `Assessment:\n`;
-        soap += `- Hyperlipidemia, meets NHI 2.6.1 reimbursement criteria.\n`;
-        soap += `- Risk Level: ${category}`;
-        if (rfNames.length > 0) soap += ` (${rfNames.join(", ")})`;
-        const nonHdl = tc !== null && hdl !== null ? tc - hdl : null;
-        soap += `\n- Current Profile: TC ${tc === null ? '--' : tc}, LDL-C ${ldl} mg/dL`;
+        soap += `- Hyperlipidemia, meets NHI 2.6.1 criteria.\n`;
+        soap += `- Evaluation Track: ${mode === 'old' ? 'Table 2: Specific Items (Original Criteria)' : mode === 'new' ? 'Table 1: 115/9/1 New Criteria (ASCVD Stratified)' : 'Dual-Track Parallel Review (Table 1 & Table 2)'}\n`;
+        soap += `- Dual-Track Audit Status: Table 2 [${oldRes.eligible ? 'ELIGIBLE' : 'NOT ELIGIBLE'} (${oldRes.category})], Table 1 [${newRes.eligible ? 'ELIGIBLE' : 'NOT ELIGIBLE'} (${newRes.category})]\n`;
+        soap += `- Lipid Profile: TC ${lipid.tc ?? '--'}, LDL-C ${lipid.ldl ?? '--'} mg/dL`;
         if (nonHdl !== null) soap += `, non-HDL-C ${nonHdl} mg/dL`;
-        if (tg !== null) soap += `, TG ${tg} mg/dL`;
-        soap += ` (Threshold: ${thresholdText})\n\n`;
+        if (lipid.hdl !== null) soap += `, HDL-C ${lipid.hdl} mg/dL`;
+        if (lipid.tg !== null) soap += `, TG ${lipid.tg} mg/dL`;
+        soap += `\n- Qualified Threshold Reference: ${mainThresh}\n\n`;
         soap += `Plan:\n`;
-        if (lifestyle_needed) {
+        if ((mode === 'old' && oldRes.lifestyleNeeded) || (mode === 'new' && newRes.lifestyleNeeded)) {
             soap += `- Lifestyle modification (diet & exercise) for 3-6 months was tried/discussed.\n`;
         }
-        soap += `- Target: ${targetText}\n`;
-        soap += `- ${treatmentPlan}`;
-        
+        soap += `- Target Goal: ${mainTarget}\n`;
+        soap += `- Treatment: ${mode === 'new' ? newRes.treatmentPlan : 'Initiate lipid-lowering pharmacotherapy and lifestyle counseling.'}`;
+
         document.getElementById('soap-note').value = soap;
-        copyArea.style.display = 'block';
     } else {
-        status.innerText = "目前未達健保給付起始標準";
-        status.className = "status-msg not-eligible";
         copyArea.style.display = 'none';
     }
 
-    let notes = "<strong>臨床備註：</strong><ul>";
-    if (!isEligible) {
-        notes += "<li>目前 LDL-C <strong>未達此風險層級的健保藥物起始門檻</strong>，本次評估不符合 statin 起始給付標準。</li>";
-        if (lifestyle_needed) {
-            notes += "<li>請持續生活型態調整；依新制於 3–6 個月後複檢，屆時再依最新 LDL-C、風險分級及病歷資料重新評估。</li>";
-        } else {
-            notes += "<li>請依臨床需要追蹤血脂；若後續達到起始門檻，再依新制評估藥物治療。</li>";
-        }
-    } else if (lifestyle_needed) {
-        notes += "<li>此族群依 115/9/1 新制，給藥前應有<strong> 3–6 個月生活型態改變</strong>紀錄；達到起始門檻後再評估中強度 statin。</li>";
+    // 5. 備註指引
+    let notesHtml = "<strong>臨床備註與法規要點：</strong><ul>";
+    if (mode === 'old') {
+        notesHtml += "<li><strong>表二（特定品項/原規定）要點：</strong>適用條文列名之特定指定品項藥品。第一至三類支援 TC 或 LDL-C 雙指標起付；第四類（0項危險因子）僅認 LDL-C ≧ 190 mg/dL。無心血管/DM 族群給藥前應先有 3–6 個月非藥物治療紀錄。</li>";
+        notesHtml += "<li><strong>危險因子嚴格遵循條文：</strong>健保 2.6.1 明載五大危險因子（高血壓、男≧45/女≧55或停經、早發CAD家族史、HDL-C &lt; 40 mg/dL、吸菸），<strong>無</strong>美規 ATP III 之「HDL-C ≧ 60 mg/dL 扣減一項危險因子（保護因子）」條款。</li>";
+    } else if (mode === 'new') {
+        notesHtml += "<li><strong>表一（115/9/1 新制）要點：</strong>適用絕大多數一般降膽固醇品項（Statin、Ezetimibe、複方）。全面以 LDL-C 為核心指標，向國際 ASCVD 指引看齊（極高風險 55、非常高 70、高 100、中 115、低 130、0因子 160）。單用治療 6–8 週未達標即可評估強化治療。</li>";
+        notesHtml += "<li>糖尿病、CKD (eGFR<60 或 UACR≥30) 及 CAC≥400 升格為高風險，門檻直接以 LDL ≧ 100 mg/dL 起始給付。</li>";
     } else {
-        notes += "<li>此族群藥物治療與生活型態調整可並行；治療後 6–8 週評估，達標後至少每 6 個月追蹤。</li>";
+        notesHtml += "<li><strong>雙軌對照要點：</strong>依健保署公告，自 115/9/1 起藥品劃分為「表一（多數品項新制）」與「表二（指定品項維持原規定）」。醫師可依擬處方之品項，即時核對該品項在表一或表二下的給付合規性。</li>";
     }
-    notes += "<li>本頁採健保署 115/7/28 公告、115/9/1 生效之新制；在生效日前請以現行規定及院內審查規範為準。數值單位均為 mg/dL。</li>";
-    if (calculatedLipidId) {
-        notes += "<li>本次以三項血脂推算 " + calculatedLipidId.toUpperCase() + "；推算值僅供估算，健保申報請保留完整血脂檢驗報告，尤其 LDL-C 不宜僅以可公式計算為由省略實測。</li>";
+    if (lipid.calculatedId) {
+        notesHtml += `<li>本次以三項血脂推算 ${lipid.calculatedId.toUpperCase()}；推算值僅供臨床估算，健保申報請保留檢驗室實測報告。</li>`;
     }
-    notes += "</ul>";
-    document.getElementById('notes').innerHTML = notes;
-    
-    // 滾動到結果
-    resultBox.scrollIntoView({ behavior: 'smooth' });
+    notesHtml += "<li>數值單位均為 mg/dL。健保申報請以衛福部健保署正式發布最新法規為準。</li></ul>";
+    document.getElementById('notes').innerHTML = notesHtml;
+
+    if (shouldScroll) {
+        resultBox.scrollIntoView({ behavior: 'smooth' });
+    }
 }
+
+// 頁面初次載入
+updateBanner();
 </script>
 
 </body>

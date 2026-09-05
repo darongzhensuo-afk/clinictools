@@ -64,5 +64,6 @@ commands.json
 # 獨立專案忽略 (Separate Projects)
 # ==========================================
 color-sudoku/
+tools/nhi/statin_test.txt
 
 
