@@ -7,6 +7,8 @@
     <meta name="description"
         content="大容診所專屬看診輔助系統，提供 CVD 風險、降血脂與 SGLT2i 健保給付評估、痛風指引、腎功能 eGFR 計算、體重 BMI、熱量 TDEE、飲水量計算及門診排班等臨床工具。">
     <title>大容診所看診小工具</title>
+    <link rel="icon" href="Logo Clinic.png">
+    <link rel="apple-touch-icon" href="Logo Clinic.png">
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,72 +19,83 @@
 
     <style>
         /* ========================================
-           DESIGN TOKENS — LIGHT THEME
+           DESIGN TOKENS — LIGHT THEME (iOS Aurora)
            ======================================== */
         :root,
         [data-theme="light"] {
-            --bg-base: #f0f4f8;
-            --bg-gradient: linear-gradient(160deg, #f0f4f8 0%, #d9e2ec 50%, #bcccdc 100%);
-            --header-bg: rgba(255, 255, 255, 0.85);
-            --header-shadow: 0 4px 30px rgba(0, 0, 0, 0.06);
-            --card-bg: rgba(255, 255, 255, 0.78);
-            --card-border: rgba(200, 210, 225, 0.5);
-            --card-shadow: 0 4px 18px rgba(31, 38, 135, 0.04);
-            --card-hover-shadow: 0 12px 28px rgba(31, 38, 135, 0.08);
-            --card-hover-border: rgba(49, 130, 206, 0.35);
-            --text-primary: #1a202c;
-            --text-secondary: #4a5568;
-            --text-muted: #718096;
-            --text-tooltip: #2d3748;
-            --accent-blue: #3182ce;
-            --accent-teal: #319795;
-            --accent-green: #38a169;
-            --accent-purple: #805ad5;
-            --accent-orange: #dd6b20;
-            --section-title-color: #2d3748;
-            --badge-bg: #e2e8f0;
-            --badge-color: #4a5568;
-            --footer-color: #a0aec0;
-            --toggle-bg: #e2e8f0;
-            --toggle-icon: "☀️";
-            --backdrop-blur: blur(12px);
-            --divider: rgba(0, 0, 0, 0.06);
-            --tooltip-bg: rgba(255, 255, 255, 0.95);
-            --tooltip-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+            --bg-base: #eef3f9;
+            --bg-gradient:
+                radial-gradient(circle at 14% 12%, rgba(96, 165, 250, 0.24) 0%, transparent 42%),
+                radial-gradient(circle at 86% 18%, rgba(45, 212, 191, 0.18) 0%, transparent 40%),
+                radial-gradient(circle at 74% 82%, rgba(251, 191, 36, 0.14) 0%, transparent 45%),
+                radial-gradient(circle at 22% 84%, rgba(167, 139, 250, 0.16) 0%, transparent 42%),
+                linear-gradient(160deg, #f3f7fc 0%, #e4ecf6 52%, #dce6f2 100%);
+            --header-bg: rgba(255, 255, 255, 0.68);
+            --header-shadow: 0 4px 28px rgba(15, 23, 42, 0.06);
+            --glass-surface: rgba(255, 255, 255, 0.62);
+            --glass-surface-strong: rgba(255, 255, 255, 0.82);
+            --glass-border: rgba(255, 255, 255, 0.72);
+            --glass-inner-edge: rgba(255, 255, 255, 0.85);
+            --glass-shadow: 0 12px 32px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.03);
+            --control-bg: rgba(148, 163, 184, 0.16);
+            --control-active-bg: rgba(255, 255, 255, 0.94);
+            --control-active-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+            --text-primary: #111827;
+            --text-secondary: #374151;
+            --text-muted: #64748b;
+            --text-tooltip: #1e293b;
+            --accent-blue: #007aff;
+            --accent-green: #34c759;
+            --section-title-color: #1e293b;
+            --pill-bg: rgba(15, 23, 42, 0.06);
+            --pill-color: #475569;
+            --footer-color: #64748b;
+            --toggle-bg: rgba(120, 120, 128, 0.24);
+            --backdrop-blur: blur(22px) saturate(180%);
+            --divider: rgba(15, 23, 42, 0.08);
+            --tooltip-bg: rgba(255, 255, 255, 0.94);
+            --tooltip-border: rgba(148, 163, 184, 0.28);
+            --tooltip-shadow: 0 16px 38px rgba(15, 23, 42, 0.14);
+            --app-label-shadow: 0 1px 2px rgba(255, 255, 255, 0.7);
         }
 
         /* ========================================
-           DESIGN TOKENS — DARK THEME
+           DESIGN TOKENS — DARK THEME (iOS Midnight)
            ======================================== */
         [data-theme="dark"] {
-            --bg-base: #0f172a;
-            --bg-gradient: linear-gradient(160deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
-            --header-bg: rgba(15, 23, 42, 0.82);
-            --header-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
-            --card-bg: rgba(30, 41, 59, 0.65);
-            --card-border: rgba(255, 255, 255, 0.08);
-            --card-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
-            --card-hover-shadow: 0 12px 28px rgba(0, 0, 0, 0.35), 0 0 12px rgba(96, 165, 250, 0.06);
-            --card-hover-border: rgba(96, 165, 250, 0.4);
-            --text-primary: #f1f5f9;
+            --bg-base: #0b1120;
+            --bg-gradient:
+                radial-gradient(circle at 18% 14%, rgba(59, 130, 246, 0.2) 0%, transparent 44%),
+                radial-gradient(circle at 84% 20%, rgba(20, 184, 166, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 72% 84%, rgba(139, 92, 246, 0.16) 0%, transparent 45%),
+                linear-gradient(165deg, #0b1120 0%, #111c33 55%, #090e1a 100%);
+            --header-bg: rgba(15, 23, 42, 0.68);
+            --header-shadow: 0 4px 30px rgba(0, 0, 0, 0.35);
+            --glass-surface: rgba(30, 41, 59, 0.56);
+            --glass-surface-strong: rgba(30, 41, 59, 0.78);
+            --glass-border: rgba(255, 255, 255, 0.11);
+            --glass-inner-edge: rgba(255, 255, 255, 0.14);
+            --glass-shadow: 0 16px 36px rgba(0, 0, 0, 0.36), 0 2px 8px rgba(0, 0, 0, 0.2);
+            --control-bg: rgba(15, 23, 42, 0.55);
+            --control-active-bg: rgba(51, 65, 85, 0.92);
+            --control-active-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+            --text-primary: #f8fafc;
             --text-secondary: #cbd5e1;
             --text-muted: #94a3b8;
             --text-tooltip: #e2e8f0;
-            --accent-blue: #60a5fa;
-            --accent-teal: #2dd4bf;
-            --accent-green: #4ade80;
-            --accent-purple: #a78bfa;
-            --accent-orange: #fb923c;
-            --section-title-color: #e2e8f0;
-            --badge-bg: rgba(51, 65, 85, 0.5);
-            --badge-color: #cbd5e1;
+            --accent-blue: #0a84ff;
+            --accent-green: #30d158;
+            --section-title-color: #f1f5f9;
+            --pill-bg: rgba(255, 255, 255, 0.08);
+            --pill-color: #cbd5e1;
             --footer-color: #64748b;
-            --toggle-bg: #334155;
-            --toggle-icon: "🌙";
-            --backdrop-blur: blur(16px);
-            --divider: rgba(255, 255, 255, 0.06);
-            --tooltip-bg: rgba(15, 23, 42, 0.95);
-            --tooltip-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            --toggle-bg: rgba(120, 120, 128, 0.36);
+            --backdrop-blur: blur(22px) saturate(180%);
+            --divider: rgba(255, 255, 255, 0.09);
+            --tooltip-bg: rgba(15, 23, 42, 0.94);
+            --tooltip-border: rgba(255, 255, 255, 0.14);
+            --tooltip-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+            --app-label-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
         }
 
         /* ========================================
@@ -101,42 +114,44 @@
         }
 
         body {
-            font-family: 'Inter', "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
-            background: var(--bg-gradient);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+            background-color: var(--bg-base);
+            background-image: var(--bg-gradient);
             background-attachment: fixed;
             color: var(--text-primary);
             min-height: 100vh;
-            transition: background 0.4s ease, color 0.3s ease;
+            transition: background-color 0.4s ease, color 0.3s ease;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
         }
 
         /* ========================================
-           HEADER
+           iOS TRANSLUCENT HEADER
            ======================================== */
         header {
             background: var(--header-bg);
             backdrop-filter: var(--backdrop-blur);
             -webkit-backdrop-filter: var(--backdrop-blur);
-            padding: 14px 30px;
+            padding: 12px 28px;
             box-shadow: var(--header-shadow);
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 22px;
+            gap: 18px;
             position: sticky;
             top: 0;
-            z-index: 100;
+            z-index: 120;
             border-bottom: 1px solid var(--divider);
             transition: background 0.3s ease, box-shadow 0.3s ease;
         }
 
         .logo {
-            width: 52px;
-            height: 52px;
-            object-fit: contain;
-            border-radius: 12px;
-            filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.06));
+            width: 48px;
+            height: 48px;
+            object-fit: cover;
+            border-radius: 22.5%;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+            flex-shrink: 0;
         }
 
         .title-group {
@@ -144,33 +159,47 @@
         }
 
         .title-group h1 {
-            font-family: 'Outfit', "PingFang TC", "Microsoft JhengHei", sans-serif;
-            font-size: 1.45rem;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Outfit", "PingFang TC", "Microsoft JhengHei", sans-serif;
+            font-size: 1.38rem;
             font-weight: 700;
-            letter-spacing: 0.5px;
+            letter-spacing: -0.01em;
             color: var(--text-primary);
             transition: color 0.3s ease;
         }
 
         .title-group p {
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             font-weight: 400;
             color: var(--text-muted);
             margin-top: 2px;
-            letter-spacing: 0.3px;
+            letter-spacing: 0.2px;
         }
 
-        /* Theme Toggle Button */
-        .theme-toggle {
+        /* Authentic iOS Pill Toggle */
+        .theme-toggle-wrap {
             position: absolute;
-            right: 28px;
+            right: 26px;
             top: 50%;
             transform: translateY(-50%);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .theme-toggle-label {
+            font-size: 0.74rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            white-space: nowrap;
+            user-select: none;
+        }
+
+        .theme-toggle {
             background: var(--toggle-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 50px;
-            width: 48px;
-            height: 28px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 999px;
+            width: 52px;
+            height: 30px;
             cursor: pointer;
             display: flex;
             align-items: center;
@@ -178,291 +207,549 @@
             transition: background 0.3s ease, border-color 0.3s ease;
         }
 
+        [data-theme="dark"] .theme-toggle {
+            background: var(--accent-green);
+        }
+
         .theme-toggle::after {
             content: "";
-            width: 22px;
-            height: 22px;
+            width: 24px;
+            height: 24px;
             border-radius: 50%;
-            background: var(--accent-blue);
+            background: #ffffff;
             display: block;
-            transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), background 0.3s ease;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
         }
 
         [data-theme="dark"] .theme-toggle::after {
-            transform: translateX(20px);
-            background: #fbbf24;
-        }
-
-        .theme-toggle-label {
-            position: absolute;
-            right: 82px;
-            top: 50%;
-            transform: translateY(-50%);
-            font-size: 0.75rem;
-            color: var(--text-muted);
-            white-space: nowrap;
-            user-select: none;
+            transform: translateX(22px);
         }
 
         /* ========================================
-           MAIN CONTAINER
+           MAIN CONTAINER & iOS TOOLBAR
            ======================================== */
         .main-container {
-            max-width: 1200px;
-            width: 94%;
+            max-width: 1120px;
+            width: 92%;
             margin: 0 auto;
-            padding: 24px 0 48px;
+            padding: 22px 0 48px;
+        }
+
+        .ios-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        /* Spotlight Search Pill */
+        .spotlight-search {
+            flex: 1 1 280px;
+            max-width: 440px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            background: var(--glass-surface);
+            backdrop-filter: var(--backdrop-blur);
+            -webkit-backdrop-filter: var(--backdrop-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: 999px;
+            padding: 8px 14px;
+            box-shadow: var(--glass-shadow);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.25s ease;
+        }
+
+        .spotlight-search:focus-within {
+            background: var(--glass-surface-strong);
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.16), var(--glass-shadow);
+        }
+
+        .spotlight-icon {
+            width: 17px;
+            height: 17px;
+            color: var(--text-muted);
+            flex-shrink: 0;
+            margin-right: 9px;
+        }
+
+        .spotlight-search input {
+            width: 100%;
+            border: none;
+            background: transparent;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.84rem;
+            outline: none;
+        }
+
+        .spotlight-search input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .search-clear {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border: none;
+            border-radius: 50%;
+            background: var(--pill-bg);
+            color: var(--text-muted);
+            cursor: pointer;
+            flex-shrink: 0;
+            margin-left: 6px;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        .search-clear.visible {
+            display: inline-flex;
+        }
+
+        .search-clear:hover {
+            background: var(--divider);
+            color: var(--text-primary);
+        }
+
+        /* iOS Segmented Control */
+        .segmented-control {
+            display: inline-flex;
+            align-items: center;
+            background: var(--control-bg);
+            backdrop-filter: var(--backdrop-blur);
+            -webkit-backdrop-filter: var(--backdrop-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: 14px;
+            padding: 3px;
+            gap: 3px;
+        }
+
+        .segmented-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 7px 14px;
+            border-radius: 11px;
+            cursor: pointer;
+            transition: background 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
+            white-space: nowrap;
+        }
+
+        .segmented-btn[aria-pressed="true"] {
+            background: var(--control-active-bg);
+            color: var(--text-primary);
+            box-shadow: var(--control-active-shadow);
+        }
+
+        .segmented-btn:hover:not([aria-pressed="true"]) {
+            color: var(--text-primary);
         }
 
         /* ========================================
-           CATEGORY SECTION
+           APPS STAGE — GROUPED & HOME VIEWS
            ======================================== */
+        .apps-stage {
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+        }
+
         .category-section {
-            margin-bottom: 28px;
+            background: var(--glass-surface);
+            backdrop-filter: var(--backdrop-blur);
+            -webkit-backdrop-filter: var(--backdrop-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: 28px;
+            padding: 20px 22px 24px;
+            box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-inner-edge);
+            overflow: visible;
+            position: relative;
+            z-index: 1;
+            transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .category-section:hover,
+        .category-section:focus-within {
+            z-index: 50;
         }
 
         .category-header {
             display: flex;
             align-items: center;
             gap: 10px;
-            margin-bottom: 12px;
-            padding-bottom: 6px;
+            margin-bottom: 18px;
+            padding-bottom: 10px;
             border-bottom: 1px solid var(--divider);
         }
 
         .category-icon {
-            font-size: 1.2rem;
-            width: 28px;
-            height: 28px;
+            font-size: 1.05rem;
+            width: 30px;
+            height: 30px;
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 6px;
+            border-radius: 9px;
             flex-shrink: 0;
         }
 
         .category-header h2 {
-            font-family: 'Outfit', "PingFang TC", "Microsoft JhengHei", sans-serif;
-            font-size: 1rem;
-            font-weight: 600;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Outfit", "PingFang TC", "Microsoft JhengHei", sans-serif;
+            font-size: 0.96rem;
+            font-weight: 700;
             color: var(--section-title-color);
-            transition: color 0.3s ease;
+            letter-spacing: 0.01em;
         }
 
-        /* Category Icon Colors */
-        .cat-ops .category-icon {
-            background: rgba(221, 107, 32, 0.1);
+        .category-count {
+            margin-left: auto;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: var(--pill-color);
+            background: var(--pill-bg);
+            padding: 3px 10px;
+            border-radius: 999px;
         }
 
-        .cat-cvd .category-icon {
-            background: rgba(49, 130, 206, 0.1);
-        }
+        /* Category Icon Tints */
+        .cat-ops .category-icon { background: rgba(255, 149, 0, 0.14); }
+        .cat-cvd .category-icon { background: rgba(255, 59, 48, 0.13); }
+        .cat-nhi .category-icon { background: rgba(175, 82, 222, 0.14); }
+        .cat-calc .category-icon { background: rgba(0, 199, 190, 0.14); }
+        .cat-life .category-icon { background: rgba(52, 199, 89, 0.14); }
 
-        .cat-nhi .category-icon {
-            background: rgba(128, 90, 213, 0.1);
-        }
-
-        .cat-calc .category-icon {
-            background: rgba(49, 151, 149, 0.1);
-        }
-
-        .cat-life .category-icon {
-            background: rgba(56, 161, 105, 0.1);
-        }
-
-        [data-theme="dark"] .cat-ops .category-icon {
-            background: rgba(251, 146, 60, 0.12);
-        }
-
-        [data-theme="dark"] .cat-cvd .category-icon {
-            background: rgba(96, 165, 250, 0.12);
-        }
-
-        [data-theme="dark"] .cat-nhi .category-icon {
-            background: rgba(167, 139, 250, 0.12);
-        }
-
-        [data-theme="dark"] .cat-calc .category-icon {
-            background: rgba(45, 212, 191, 0.12);
-        }
-
-        [data-theme="dark"] .cat-life .category-icon {
-            background: rgba(74, 222, 128, 0.12);
-        }
-
-        /* Card Grid - Compact square grid */
         .card-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
-            gap: 16px;
+            grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+            gap: 22px 16px;
+            justify-items: center;
+            align-items: start;
+        }
+
+        /* Home Screen View: Flatten categories via display: contents */
+        .apps-stage[data-view="home"] {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(114px, 1fr));
+            gap: 28px 20px;
+            justify-items: center;
+            align-items: start;
+            padding: 8px 6px 12px;
+        }
+
+        .apps-stage[data-view="home"] .category-section,
+        .apps-stage[data-view="home"] .card-grid {
+            display: contents;
+        }
+
+        .apps-stage[data-view="home"] .category-header {
+            display: none;
+        }
+
+        /* Filtered hidden state across both views */
+        .category-section.is-hidden,
+        .tool-card.is-hidden {
+            display: none !important;
         }
 
         /* ========================================
-           SQUARE TOOL CARD
+           iPHONE APP ICON & LABEL (.tool-card)
            ======================================== */
         .tool-card {
-            background: var(--card-bg);
-            backdrop-filter: var(--backdrop-blur);
-            -webkit-backdrop-filter: var(--backdrop-blur);
-            border: 1px solid var(--card-border);
-            border-radius: 12px;
-            padding: 14px 12px;
-            box-shadow: var(--card-shadow);
+            width: 100%;
+            max-width: 122px;
             text-decoration: none;
             color: inherit;
             display: flex;
             flex-direction: column;
-            justify-content: center;
             align-items: center;
             text-align: center;
             position: relative;
-            min-height: 5.5rem;
-            transition:
-                transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-                box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-                border-color 0.25s ease;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            animation: popIn 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
         }
 
-        /* Top colored accent bar */
-        .tool-card::before {
+        .tool-card:hover,
+        .tool-card:focus-visible {
+            z-index: 100;
+        }
+
+        /* iOS Squircle App Icon */
+        .app-icon {
+            width: 76px;
+            height: 76px;
+            border-radius: 22.5%;
+            background: linear-gradient(145deg, var(--app-top), var(--app-base) 88%);
+            box-shadow:
+                0 6px 11px -6px rgba(17, 30, 40, 0.44),
+                inset 0 0 0 1px rgba(255, 250, 235, 0.13),
+                inset 0 1px 0 rgba(255, 250, 235, 0.28);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            transition:
+                transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+                box-shadow 0.25s ease,
+                filter 0.15s ease;
+        }
+
+        /* Subtle iOS Glass Specular Highlight */
+        .app-icon::after {
             content: "";
             position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 4px;
-            border-radius: 12px 12px 0 0;
-            opacity: 0.8;
-            transition: opacity 0.2s ease, height 0.2s ease;
+            inset: 0;
+            background: radial-gradient(ellipse at 18% 0%, rgba(255, 242, 218, 0.15), transparent 64%);
+            pointer-events: none;
         }
 
-        .cat-ops .tool-card::before {
-            background: linear-gradient(90deg, var(--accent-orange), #ed8936);
+        .app-glyph {
+            width: 78%;
+            height: 78%;
+            fill: #fff6e7;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            position: relative;
+            z-index: 1;
+            filter: drop-shadow(0 1px 1px rgba(24, 24, 31, 0.18));
+            transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
 
-        .cat-cvd .tool-card::before {
-            background: linear-gradient(90deg, var(--accent-blue), #4299e1);
+        .tool-card:hover .app-icon {
+            transform: translateY(-4px) scale(1.07);
+            box-shadow:
+                0 12px 20px -7px rgba(17, 30, 40, 0.40),
+                inset 0 0 0 1px rgba(255, 250, 235, 0.20),
+                inset 0 1px 0 rgba(255, 250, 235, 0.34);
         }
 
-        .cat-nhi .tool-card::before {
-            background: linear-gradient(90deg, var(--accent-purple), #9f7aea);
+        .tool-card:hover .app-glyph {
+            transform: scale(1.04);
         }
 
-        .cat-calc .tool-card::before {
-            background: linear-gradient(90deg, var(--accent-teal), #38b2ac);
+        .tool-card:active .app-icon {
+            transform: scale(0.91);
+            filter: brightness(0.9);
+            transition-duration: 0.08s;
         }
 
-        .cat-life .tool-card::before {
-            background: linear-gradient(90deg, var(--accent-green), #48bb78);
-        }
-
-        .tool-card:hover {
-            transform: translateY(-4px);
-            box-shadow: var(--card-hover-shadow);
-            border-color: var(--card-hover-border);
-            z-index: 110;
-        }
-
-        .tool-card:hover::before {
-            opacity: 1;
-            height: 5px;
-        }
-
-        /* Card Inner Elements */
-        .tool-card h3 {
-            font-family: 'Inter', "PingFang TC", "Microsoft JhengHei", sans-serif;
-            font-size: 0.9rem;
+        /* App Label */
+        .app-label {
+            margin-top: 9px;
+            font-family: inherit;
+            font-size: 0.78rem;
             font-weight: 600;
             color: var(--text-primary);
-            margin: 0 0 8px 0;
-            line-height: 1.45;
-            transition: color 0.3s ease;
-        }
-
-        .status-badge {
-            font-family: 'Inter', sans-serif;
-            font-size: 0.65rem;
-            font-weight: 500;
-            color: var(--text-muted);
-            transition: color 0.3s ease;
+            line-height: 1.32;
+            letter-spacing: -0.005em;
+            text-shadow: var(--app-label-shadow);
+            word-break: keep-all;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            transition: color 0.2s ease;
         }
 
         /* ========================================
-           PREMIUM FLOATING TOOLTIP
+           BESPOKE APP ICON GRADIENTS (13 TOOLS)
+           ======================================== */
+        #card-schedule {
+            --app-top: #a35b61;
+            --app-base: #693744;
+        }
+
+        #card-prp {
+            --app-top: #ad7855;
+            --app-base: #75452e;
+        }
+
+        #card-cvd {
+            --app-top: #bc5a70;
+            --app-base: #802c49;
+        }
+
+        #card-hpa-risk {
+            --app-top: #52768b;
+            --app-base: #263f5b;
+        }
+
+        #card-dvt {
+            --app-top: #966780;
+            --app-base: #613d59;
+        }
+
+        #card-statin {
+            --app-top: #927797;
+            --app-base: #63476e;
+        }
+
+        #card-sglt2i {
+            --app-top: #687993;
+            --app-base: #38445f;
+        }
+
+        #card-egfr {
+            --app-top: #578778;
+            --app-base: #25574c;
+        }
+
+        #card-lipid {
+            --app-top: #5f85a1;
+            --app-base: #305574;
+        }
+
+        #card-gout {
+            --app-top: #688899;
+            --app-base: #395564;
+        }
+
+        #card-ibw {
+            --app-top: #82906d;
+            --app-base: #4b604b;
+        }
+
+        #card-water {
+            --app-top: #619398;
+            --app-base: #2c616b;
+        }
+
+        #card-calorie {
+            --app-top: #b97b4d;
+            --app-base: #854729;
+        }
+
+        /* ========================================
+           iOS FROSTED POPOVER TOOLTIP
            ======================================== */
         .tooltip-content {
             position: absolute;
-            bottom: 112%;
+            bottom: calc(100% + 12px);
             left: 50%;
-            transform: translateX(-50%) translateY(8px);
-            width: 16rem;
+            transform: translateX(calc(-50% + var(--tooltip-shift, 0px))) translateY(8px);
+            width: 16.5rem;
             background: var(--tooltip-bg);
-            border: 1px solid var(--card-border);
+            border: 1px solid var(--tooltip-border);
             backdrop-filter: var(--backdrop-blur);
             -webkit-backdrop-filter: var(--backdrop-blur);
             color: var(--text-tooltip);
-            padding: 10px 12px;
-            border-radius: 10px;
+            padding: 11px 13px;
+            border-radius: 16px;
             box-shadow: var(--tooltip-shadow);
-            font-size: 0.78rem;
+            font-size: 0.74rem;
             line-height: 1.5;
             pointer-events: none;
             opacity: 0;
-            transition: opacity 0.2s ease, transform 0.2s ease;
-            z-index: 90;
+            transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+            z-index: 150;
             text-align: left;
             font-weight: 400;
         }
 
-        /* Small Arrow */
         .tooltip-content::after {
             content: "";
             position: absolute;
             top: 100%;
-            left: 50%;
+            left: calc(50% - var(--tooltip-shift, 0px));
             transform: translateX(-50%);
-            border-width: 6px;
+            border-width: 7px;
             border-style: solid;
             border-color: var(--tooltip-bg) transparent transparent transparent;
         }
 
-        .tool-card:hover .tooltip-content {
+        .status-badge {
+            display: block;
+            margin-top: 8px;
+            padding-top: 7px;
+            border-top: 1px solid var(--divider);
+            font-size: 0.66rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .tool-card:hover .tooltip-content,
+        .tool-card:focus-visible .tooltip-content {
             opacity: 1;
-            transform: translateX(-50%) translateY(0);
+            transform: translateX(calc(-50% + var(--tooltip-shift, 0px))) translateY(0);
         }
 
         /* ========================================
-           FOOTER
+           EMPTY SEARCH STATE & FOOTER
            ======================================== */
+        .empty-state {
+            display: none;
+            text-align: center;
+            padding: 46px 20px;
+            background: var(--glass-surface);
+            backdrop-filter: var(--backdrop-blur);
+            -webkit-backdrop-filter: var(--backdrop-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: 26px;
+            box-shadow: var(--glass-shadow);
+            color: var(--text-secondary);
+        }
+
+        .empty-state.visible {
+            display: block;
+        }
+
+        .empty-state p {
+            font-size: 0.92rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .empty-state span {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
         .footer {
             text-align: center;
-            padding: 24px 20px 32px;
+            padding: 20px 20px 34px;
             color: var(--footer-color);
-            font-size: 0.8rem;
+            font-size: 0.76rem;
             letter-spacing: 0.3px;
             transition: color 0.3s ease;
         }
 
         /* ========================================
-           ENTRANCE ANIMATIONS
+           ENTRANCE & ACCESSIBILITY
            ======================================== */
-        @keyframes fadeSlideUp {
+        @keyframes popIn {
             from {
                 opacity: 0;
-                transform: translateY(16px);
+                transform: scale(0.86) translateY(12px);
             }
 
             to {
                 opacity: 1;
-                transform: translateY(0);
+                transform: scale(1) translateY(0);
             }
         }
 
+        .tool-card:focus-visible {
+            outline: none;
+        }
 
+        .tool-card:focus-visible .app-icon {
+            outline: 3px solid var(--accent-blue);
+            outline-offset: 3px;
+        }
 
-        .tool-card {
-            animation: fadeSlideUp 0.35s ease-out both;
+        .theme-toggle:focus-visible,
+        .segmented-btn:focus-visible,
+        .search-clear:focus-visible {
+            outline: 3px solid var(--accent-blue);
+            outline-offset: 2px;
         }
 
         /* ========================================
@@ -470,80 +757,124 @@
            ======================================== */
         @media (max-width: 768px) {
             header {
-                padding: 12px 18px;
+                padding: 11px 16px;
+                justify-content: flex-start;
                 gap: 12px;
             }
 
             .logo {
-                width: 44px;
-                height: 44px;
+                width: 42px;
+                height: 42px;
             }
 
             .title-group h1 {
-                font-size: 1.2rem;
+                font-size: 1.12rem;
             }
 
             .title-group p {
-                font-size: 0.75rem;
+                font-size: 0.72rem;
+            }
+
+            .theme-toggle-wrap {
+                right: 16px;
             }
 
             .theme-toggle-label {
                 display: none;
             }
 
-            .theme-toggle {
-                right: 16px;
+            .main-container {
+                width: 93%;
+                padding: 18px 0 36px;
             }
 
-            .main-container {
-                width: 92%;
-                padding: 20px 0 32px;
+            .ios-toolbar {
+                gap: 10px;
+                margin-bottom: 18px;
+            }
+
+            .spotlight-search {
+                max-width: 100%;
+            }
+
+            .category-section {
+                border-radius: 24px;
+                padding: 16px 16px 20px;
             }
 
             .card-grid {
-                grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-                gap: 12px;
+                grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+                gap: 18px 12px;
+            }
+
+            .apps-stage[data-view="home"] {
+                grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+                gap: 20px 12px;
+            }
+
+            .app-icon {
+                width: 68px;
+                height: 68px;
             }
 
             .tooltip-content {
-                width: 14rem;
+                width: 14.5rem;
             }
         }
 
         @media (max-width: 480px) {
             header {
-                gap: 10px;
                 padding: 10px 14px;
+                gap: 10px;
             }
 
             .logo {
-                width: 36px;
-                height: 36px;
-                border-radius: 8px;
+                width: 38px;
+                height: 38px;
+            }
+
+            .title-group {
+                padding-right: 58px;
             }
 
             .title-group h1 {
-                font-size: 1.05rem;
+                font-size: 1.02rem;
             }
 
-            .card-grid {
-                grid-template-columns: repeat(2, 1fr);
+            .title-group p {
+                font-size: 0.68rem;
+            }
+
+            .segmented-control {
+                width: 100%;
+            }
+
+            .segmented-btn {
+                flex: 1;
+                text-align: center;
+            }
+
+            .card-grid,
+            .apps-stage[data-view="home"] {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 16px 10px;
+            }
+
+            .app-icon {
+                width: 62px;
+                height: 62px;
+            }
+
+            .app-label {
+                display: block;
+                font-size: 0.74rem;
+                word-break: normal;
+                text-wrap: balance;
             }
 
             .tooltip-content {
                 display: none;
             }
-        }
-
-        /* Focus styles for accessibility */
-        .tool-card:focus-visible {
-            outline: 3px solid var(--accent-blue);
-            outline-offset: 2px;
-        }
-
-        .theme-toggle:focus-visible {
-            outline: 3px solid var(--accent-blue);
-            outline-offset: 2px;
         }
     </style>
 </head>
@@ -556,157 +887,331 @@
             <h1>大容診所看診小工具</h1>
             <p>專業、精確、在地化的臨床決策輔助系統</p>
         </div>
-        <span class="theme-toggle-label" id="theme-label">深色模式</span>
-        <button class="theme-toggle" id="theme-toggle" aria-label="切換深色/淺色模式" title="切換深色/淺色模式"></button>
+        <div class="theme-toggle-wrap">
+            <span class="theme-toggle-label" id="theme-label">深色模式</span>
+            <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切換深色/淺色模式"
+                title="切換深色/淺色模式"></button>
+        </div>
     </header>
 
     <main class="main-container">
 
-        <!-- ===== 1. 診所行政與病歷工具 ===== -->
-        <section class="category-section cat-ops">
-            <div class="category-header">
-                <div class="category-icon">🗓️</div>
-                <h2>診所行政與病歷工具</h2>
-            </div>
-            <div class="card-grid">
-                <a href="Clinic_hours/schedule_generator/index.html" class="tool-card" id="card-schedule">
-                    <h3>門診時間表產生器</h3>
-                    <span class="status-badge">最後更新: 2026/05/16</span>
-                    <div class="tooltip-content">
-                        大容診所門診班表編輯器。支援醫師排班管理、月份切換、人力時數統計、背景底圖匯入及 PNG 門診表影像輸出。
-                    </div>
-                </a>
-                <a href="tools/PRP record/PRP_Medical_Record_Generator.html" class="tool-card" id="card-prp">
-                    <h3>PRP 病歷自動生成系統</h3>
-                    <span class="status-badge">最後更新: 2026/06/19</span>
-                    <div class="tooltip-content">
-                        大容診所內部專用。再生醫學病歷標準化工具，支援超音波導引、注射部位、劑量選擇，一鍵生成英文 SOAP 病歷。
-                    </div>
-                </a>
-            </div>
-        </section>
+        <div class="ios-toolbar" role="region" aria-label="工具搜尋與顯示切換">
+            <label class="spotlight-search" for="app-search">
+                <svg class="spotlight-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7.5"></circle>
+                    <path d="M20 20l-3.8-3.8"></path>
+                </svg>
+                <input id="app-search" type="search" placeholder="搜尋臨床工具、健保評估或公式（按 / 快速搜尋）"
+                    autocomplete="off" aria-label="搜尋臨床工具">
+                <button type="button" class="search-clear" id="search-clear" aria-label="清除搜尋">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                        stroke-linecap="round" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </label>
 
-        <!-- ===== 2. 心血管與慢性病風險 ===== -->
-        <section class="category-section cat-cvd">
-            <div class="category-header">
-                <div class="category-icon">❤️</div>
-                <h2>心血管與慢性病風險</h2>
+            <div class="segmented-control" role="group" aria-label="排列檢視模式">
+                <button type="button" class="segmented-btn" data-view-btn="grouped" aria-pressed="true">分類檢視</button>
+                <button type="button" class="segmented-btn" data-view-btn="home" aria-pressed="false">主畫面</button>
             </div>
-            <div class="card-grid">
-                <a href="tools/cvd/cvd_calculator.html" class="tool-card" id="card-cvd">
-                    <h3>CVD 風險計算器</h3>
-                    <span class="status-badge">最後更新: 2026/08/12</span>
-                    <div class="tooltip-content">
-                        包含 TwCCCC (2023) 與 ASCVD (2013 PCE) 計算。整合台灣 2024 最新心臟學會指引與血壓控制目標。
-                    </div>
-                </a>
-                <a href="tools/hpa/hpa_risk_calculator.html" class="tool-card" id="card-hpa-risk">
-                    <h3>10年慢性病風險評估</h3>
-                    <span class="status-badge">最後更新: 2026/05/11</span>
-                    <div class="tooltip-content">
-                        依據國健署「科學算病館」本土模型。預測 10 年內罹患心血管疾病、中風、糖尿病之風險，提供精確本土模型計算與分級處置建議。
-                    </div>
-                </a>
-                <a href="tools/cvd/dvt_calculator.html" class="tool-card" id="card-dvt">
-                    <h3>DVT 臨床評估與 Wells 指引</h3>
-                    <span class="status-badge">最後更新: 2026/06/06</span>
-                    <div class="tooltip-content">
-                        整合 Wells' Criteria (2003) 下肢深部靜脈栓塞評估。支援年齡調整 D-dimer 排除標準與臨床決策流程，內建英文 SOAP 病歷一鍵複製。
-                    </div>
-                </a>
-            </div>
-        </section>
+        </div>
 
-        <!-- ===== 3. 健保給付評估 ===== -->
-        <section class="category-section cat-nhi">
-            <div class="category-header">
-                <div class="category-icon">🏥</div>
-                <h2>健保給付評估</h2>
-            </div>
-            <div class="card-grid">
-                <a href="tools/nhi/statin_reimbursement.html" class="tool-card" id="card-statin">
-                    <h3>健保降血脂給付評估</h3>
-                    <span class="status-badge">最後更新: 2026/09/05</span>
-                    <div class="tooltip-content">
-                        依 2.6.1 最新公告實施雙軌獨立表單：表一（115/9/1新制 ASCVD 六級分層）與表二（特定品項原規定四大類），涵蓋 TC/LDL 雙指標判定與 TG 降脂藥物專用分析。
-                    </div>
-                </a>
-                <a href="tools/nhi/sglt2i_calculator.html" class="tool-card" id="card-sglt2i">
-                    <h3>SGLT2i 健保給付評估</h3>
-                    <span class="status-badge">最後更新: 2026/05/08</span>
-                    <div class="tooltip-content">
-                        整合 2025/03 最新擴大給付規範。涵蓋糖尿病、心衰竭 (LVEF ≤ 49%) 及慢性腎臟病 (UACR 200-5000) 之給付判定。
-                    </div>
-                </a>
-            </div>
-        </section>
+        <div class="apps-stage" id="apps-stage" data-view="grouped">
 
-        <!-- ===== 4. 臨床計算與轉換 ===== -->
-        <section class="category-section cat-calc">
-            <div class="category-header">
-                <div class="category-icon">🧮</div>
-                <h2>臨床計算與轉換</h2>
-            </div>
-            <div class="card-grid">
-                <a href="tools/renal/egfr_calculator.html" class="tool-card" id="card-egfr">
-                    <h3>腎功能 eGFR 計算器</h3>
-                    <span class="status-badge">最後更新: 2026/08/12</span>
-                    <div class="tooltip-content">
-                        提供 CKD-EPI (2021) 與 MDRD 雙公式計算，自動進行 CKD 分期並提供臨床處置建議。
-                    </div>
-                </a>
-                <a href="tools/lipid/lipid_calculator.html" class="tool-card" id="card-lipid">
-                    <h3>血脂自動換算</h3>
-                    <span class="status-badge">最後更新: 2026/08/12</span>
-                    <div class="tooltip-content">
-                        提供 TC, TG, HDL, LDL 任三項數值，自動依據 Friedewald 公式推算第四項，快速輔助臨床決策。
-                    </div>
-                </a>
-                <a href="tools/gout/gout_calculator.html" class="tool-card" id="card-gout">
-                    <h3>痛風風險評估</h3>
-                    <span class="status-badge">最後更新: 2026/05/08</span>
-                    <div class="tooltip-content">
-                        整合 2024 台灣最新指引。提供降尿酸藥物 (ULT) 啟動門檻判定、治療目標建議，及基於腎功能的藥物選擇指引。
-                    </div>
-                </a>
-            </div>
-        </section>
+            <!-- ===== 1. 診所行政與病歷工具 ===== -->
+            <section class="category-section cat-ops" data-category="診所行政與病歷工具">
+                <div class="category-header">
+                    <div class="category-icon">🗓️</div>
+                    <h2>診所行政與病歷工具</h2>
+                    <span class="category-count">2 個工具</span>
+                </div>
+                <div class="card-grid">
+                    <a href="Clinic_hours/schedule_generator/index.html" class="tool-card" id="card-schedule">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <rect x="6" y="10" width="36" height="32" rx="6" fill="#d3a8a2"/>
+                                <rect x="6" y="8" width="36" height="31" rx="6"/>
+                                <path d="M6 14a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v3H6z" fill="#e3b7ac"/>
+                                <path d="M15 6v6m18-6v6" fill="none" stroke="#fff2d5" stroke-width="3.4"/>
+                                <g fill="#95625e">
+                                    <circle cx="14" cy="23" r="1.8"/><circle cx="23" cy="23" r="1.8"/>
+                                    <circle cx="14" cy="31" r="1.8"/><circle cx="23" cy="31" r="1.8"/>
+                                </g>
+                                <rect x="29" y="20" width="8" height="8" rx="2.7" fill="#a44852"/>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">門診時間表產生器</h3>
+                        <div class="tooltip-content">
+                            大容診所門診班表編輯器。支援醫師排班管理、月份切換、人力時數統計、背景底圖匯入及 PNG 門診表影像輸出。
+                            <span class="status-badge">最後更新: 2026/05/16</span>
+                        </div>
+                    </a>
 
-        <!-- ===== 5. 生活型態與衛教 ===== -->
-        <section class="category-section cat-life">
-            <div class="category-header">
-                <div class="category-icon">🥗</div>
-                <h2>生活型態與衛教</h2>
-            </div>
-            <div class="card-grid">
-                <a href="tools/hpa/ibw_calculator.html" class="tool-card" id="card-ibw">
-                    <h3>理想體重與 BMI 計算器</h3>
-                    <span class="status-badge">最後更新: 2026/05/11</span>
-                    <div class="tooltip-content">
-                        依據國健署標準計算 BMI 與理想體重 (IBW)。自動判定體位分類，並計算距離健康體重範圍所需調整之公斤數。
-                    </div>
-                </a>
-                <a href="tools/hpa/water_calculator.html" class="tool-card" id="card-water">
-                    <h3>每日飲水量計算器</h3>
-                    <span class="status-badge">最後更新: 2026/05/12</span>
-                    <div class="tooltip-content">
-                        依據 NASEM 與 EFSA 科學實證模型。提供基於體重與活動量的水分需求估算，並自動扣除食物佔比，精確計算純水攝取量。
-                    </div>
-                </a>
-                <a href="tools/hpa/calorie_calculator.html" class="tool-card" id="card-calorie">
-                    <h3>每日所需熱量 (TDEE)</h3>
-                    <span class="status-badge">最後更新: 2026/05/18</span>
-                    <div class="tooltip-content">
-                        依據國健署 DRIs 第八版實證公式。提供精確模式 (EER) 與臨床簡易模式切換，輔助體重管理與營養衛教。
-                    </div>
-                </a>
-            </div>
-        </section>
+                    <a href="tools/PRP record/PRP_Medical_Record_Generator.html" class="tool-card" id="card-prp">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <g transform="rotate(40 24 24)">
+                                    <path d="M24 6v9" stroke="#f7debc" stroke-width="4"/>
+                                    <rect x="18" y="3" width="12" height="4" rx="2" fill="#ffe6bc"/>
+                                    <path d="M24 35v10" stroke="#f6ddbb" stroke-width="1.9"/>
+                                    <rect x="21.5" y="32" width="5" height="7" rx="1.8" fill="#d6b38e"/>
+                                    <rect x="17" y="13" width="14" height="21" rx="3.5"/>
+                                    <path d="M19.5 23h9v7a1.5 1.5 0 0 1-1.5 1.5h-6a1.5 1.5 0 0 1-1.5-1.5z" fill="#d49a45"/>
+                                    <path d="M18 18h4m-4 4h3" stroke="#925f3b" stroke-width="1.6"/>
+                                    <rect x="14" y="12" width="20" height="3.5" rx="1.75" fill="#ffe6bc"/>
+                                </g>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">PRP 病歷自動生成系統</h3>
+                        <div class="tooltip-content">
+                            大容診所內部專用。再生醫學病歷標準化工具，支援超音波導引、注射部位、劑量選擇，一鍵生成英文 SOAP 病歷。
+                            <span class="status-badge">最後更新: 2026/06/19</span>
+                        </div>
+                    </a>
+                </div>
+            </section>
+
+            <!-- ===== 2. 心血管與慢性病風險 ===== -->
+            <section class="category-section cat-cvd" data-category="心血管與慢性病風險">
+                <div class="category-header">
+                    <div class="category-icon">❤️</div>
+                    <h2>心血管與慢性病風險</h2>
+                    <span class="category-count">3 個工具</span>
+                </div>
+                <div class="card-grid">
+                    <a href="tools/cvd/cvd_calculator.html" class="tool-card" id="card-cvd">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <path d="M24 41C19 37.5 4 27.5 4 17.2 4 10.9 8.4 7 14 7c4.1 0 7.5 2.3 10 5.9C26.5 9.3 29.9 7 34 7c5.6 0 10 3.9 10 10.2C44 27.5 29 37.5 24 41Z"/>
+                                <path d="M24 41c6.5-7.3 12.1-15.3 14.5-23.8 1.1-3.6.7-6.2 0-9.2 3.3 1.5 5.5 4.8 5.5 9.2C44 27.5 29 37.5 24 41Z" fill="#eed2cb"/>
+                                <path d="M8 24h8l3.7-6.5 5.2 13 4.1-8 2 2h8" fill="none" stroke="#9c3e55" stroke-width="2.5"/>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">CVD 風險計算器</h3>
+                        <div class="tooltip-content">
+                            包含 TwCCCC (2023) 與 ASCVD (2013 PCE) 計算。整合台灣 2024 最新心臟學會指引與血壓控制目標。
+                            <span class="status-badge">最後更新: 2026/08/12</span>
+                        </div>
+                    </a>
+
+                    <a href="tools/hpa/hpa_risk_calculator.html" class="tool-card" id="card-hpa-risk">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <path d="M24 4c5.7 3.8 11.3 5.2 17 6v11.6C41 32.4 34.3 40.3 24 45 13.7 40.3 7 32.4 7 21.6V10c5.7-.8 11.3-2.2 17-6Z"/>
+                                <path d="M24 9c4 2.2 8.2 3.7 12.6 4.5v8.1c0 7.6-4 13.9-12.6 18.5-8.6-4.6-12.6-10.9-12.6-18.5v-8.1C15.8 12.7 20 11.2 24 9Z" fill="#34566c"/>
+                                <rect x="16.5" y="23.5" width="3.5" height="6.5" rx="1.2" fill="#aacacc"/>
+                                <rect x="22.2" y="19.5" width="3.5" height="10.5" rx="1.2" fill="#d1dfd9"/>
+                                <rect x="28" y="15.5" width="3.5" height="14.5" rx="1.2" fill="#f4cd85"/>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">10年慢性病風險評估</h3>
+                        <div class="tooltip-content">
+                            依據國健署「科學算病館」本土模型。預測 10 年內罹患心血管疾病、中風、糖尿病之風險，提供精確本土模型計算與分級處置建議。
+                            <span class="status-badge">最後更新: 2026/05/11</span>
+                        </div>
+                    </a>
+
+                    <a href="tools/cvd/dvt_calculator.html" class="tool-card" id="card-dvt">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <path d="M17 5h15c-1.2 5.2-1.4 8.6.3 12.8 2.1 4.8 1.5 8.6-.3 13.3l-1 4.1c-.3 1.1.1 2.4.5 3.5.7 2.1-.7 3.7-3.3 3.7H11.6c-2.8 0-3.3-3.1-.9-4.2l8-4.1 1-9.1c.6-3.6 0-6.3-1.5-9.1C16.8 13.3 16 9.2 17 5Z"/>
+                                <path d="M24 8c-2 7 4.6 10.1 2.3 17.2-1.1 3.6-2.2 7.8-2.9 11.8m3.4-15.7 3.4-4.1m-5.3 12.5-2.4-3.4" fill="none" stroke="#916080" stroke-width="2.1"/>
+                                <circle cx="26.2" cy="24" r="3" fill="#b35861" stroke="#fff4db" stroke-width="1.2"/>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">DVT 臨床評估與 Wells 指引</h3>
+                        <div class="tooltip-content">
+                            整合 Wells' Criteria (2003) 下肢深部靜脈栓塞評估。支援年齡調整 D-dimer 排除標準與臨床決策流程，內建英文 SOAP 病歷一鍵複製。
+                            <span class="status-badge">最後更新: 2026/06/06</span>
+                        </div>
+                    </a>
+                </div>
+            </section>
+
+            <!-- ===== 3. 健保給付評估 ===== -->
+            <section class="category-section cat-nhi" data-category="健保給付評估">
+                <div class="category-header">
+                    <div class="category-icon">🏥</div>
+                    <h2>健保給付評估</h2>
+                    <span class="category-count">2 個工具</span>
+                </div>
+                <div class="card-grid">
+                    <a href="tools/nhi/statin_reimbursement.html" class="tool-card" id="card-statin">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <g transform="rotate(42 24 24)">
+                                    <rect x="13" y="3" width="22" height="42" rx="11"/>
+                                    <path d="M13 24h22v10a11 11 0 0 1-22 0Z" fill="#dfb1ca"/>
+                                    <path d="M14.5 24h19" stroke="#916080" stroke-width="1.8"/>
+                                    <path d="M17.5 17v-2.5a6.8 6.8 0 0 1 4.2-6.3" fill="none" stroke="#dacdd6" stroke-width="2.2"/>
+                                    <path d="M18 29v4" stroke="#f6dfeb" stroke-width="2.2"/>
+                                </g>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">健保降血脂給付評估</h3>
+                        <div class="tooltip-content">
+                            輸入血脂與臨床風險條件，即可並列查看健保 2.6.1 表一與表二的給付判定、TG 藥物評估及 SOAP 病歷。
+                            <span class="status-badge">最後更新: 2026/12/09</span>
+                        </div>
+                    </a>
+
+                    <a href="tools/nhi/sglt2i_calculator.html" class="tool-card" id="card-sglt2i">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <rect x="8" y="8" width="32" height="35" rx="5" fill="#b8c9d8"/>
+                                <rect x="8" y="7" width="30" height="34" rx="5"/>
+                                <rect x="16" y="4" width="14" height="7" rx="3" fill="#e4c78f"/>
+                                <path d="M14 17h16m-16 5h10m-10 6h6" fill="none" stroke="#7d909d" stroke-width="2.3"/>
+                                <circle cx="33" cy="33" r="9" fill="#45667d" stroke="#f5eddf" stroke-width="2"/>
+                                <path d="m29 33 2.6 2.6 5-5.4" fill="none" stroke="#ffdea3" stroke-width="2.5"/>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">SGLT2i 健保給付評估</h3>
+                        <div class="tooltip-content">
+                            整合 2025/03 最新擴大給付規範。涵蓋糖尿病、心衰竭 (LVEF ≤ 49%) 及慢性腎臟病 (UACR 200-5000) 之給付判定。
+                            <span class="status-badge">最後更新: 2026/05/08</span>
+                        </div>
+                    </a>
+                </div>
+            </section>
+
+            <!-- ===== 4. 臨床計算與轉換 ===== -->
+            <section class="category-section cat-calc" data-category="臨床計算與轉換">
+                <div class="category-header">
+                    <div class="category-icon">🧮</div>
+                    <h2>臨床計算與轉換</h2>
+                    <span class="category-count">3 個工具</span>
+                </div>
+                <div class="card-grid">
+                    <a href="tools/renal/egfr_calculator.html" class="tool-card" id="card-egfr">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <path d="M15.5 22c5.5.5 6.2 5 6.2 9v8.5m10.8-17.5c-5.5.5-6.2 5-6.2 9v8.5" fill="none" stroke="#debf88" stroke-width="2.5"/>
+                                <path d="M14.2 6.6C7.4 6.9 3 15.2 3.8 23.9c.7 7.5 4.4 13.6 9.7 13.3 4.5-.2 6.4-5.2 3.6-9.3-2.4-3.6-2.6-5.4.9-8.3 5.1-4.3 3.6-13.4-3.8-13Z"/>
+                                <path d="M33.8 8.6c6.8.3 11.2 8.6 10.4 17.3-.7 7.5-4.4 13.6-9.7 13.3-4.5-.2-6.4-5.2-3.6-9.3 2.4-3.6 2.6-5.4-.9-8.3-5.1-4.3-3.6-13.4 3.8-13Z" fill="#c5e1d4"/>
+                                <path d="M13 12c-3.2 1.7-5.1 5.2-5.2 9m26.6-7.4c2.5 1.2 4.3 3.4 5.1 6.7" fill="none" stroke="#80ac9b" stroke-width="2.1"/>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">腎功能 eGFR 計算器</h3>
+                        <div class="tooltip-content">
+                            提供 CKD-EPI (2021) 與 MDRD 雙公式計算，自動進行 CKD 分期並提供臨床處置建議。
+                            <span class="status-badge">最後更新: 2026/08/12</span>
+                        </div>
+                    </a>
+
+                    <a href="tools/lipid/lipid_calculator.html" class="tool-card" id="card-lipid">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <g transform="rotate(30 22 24)">
+                                    <rect x="13" y="9" width="15" height="35" rx="7.5"/>
+                                    <path d="M16 24c3-2.3 6 .9 9-1v13.4a4.5 4.5 0 0 1-9 0Z" fill="#b76168"/>
+                                    <path d="M15 15h4m-4 5h3" stroke="#718e99" stroke-width="1.7"/>
+                                    <rect x="11" y="5" width="19" height="6" rx="2" fill="#c7dce2"/>
+                                </g>
+                                <path d="M35.5 23c-1.2 3-5.3 6.9-5.3 10.1a5.3 5.3 0 1 0 10.6 0c0-3.2-4.1-7.1-5.3-10.1Z" fill="#e9bf98"/>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">血脂自動換算</h3>
+                        <div class="tooltip-content">
+                            提供 TC, TG, HDL, LDL 任三項數值，自動依據 Friedewald 公式推算第四項，快速輔助臨床決策。
+                            <span class="status-badge">最後更新: 2026/08/12</span>
+                        </div>
+                    </a>
+
+                    <a href="tools/gout/gout_calculator.html" class="tool-card" id="card-gout">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <path d="m23 41-14-9-5-14 9-2 11 12Z" fill="#b0d6db"/>
+                                <path d="m4 18 10 5 9 18-14-9Z" fill="#769da9"/>
+                                <path d="M19 32 16 13 23 3l7 10-2 21-5 8Z"/>
+                                <path d="m23 3 7 10-5 2-2 27Z" fill="#b2d2d7"/>
+                                <path d="m23 42 5-18 11-13 5 8-8 15Z" fill="#d9e9df"/>
+                                <path d="m23 42 12-16 4-15 5 8-8 15Z" fill="#97c1c4"/>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">痛風風險評估</h3>
+                        <div class="tooltip-content">
+                            整合 2024 台灣最新指引。提供降尿酸藥物 (ULT) 啟動門檻判定、治療目標建議，及基於腎功能的藥物選擇指引。
+                            <span class="status-badge">最後更新: 2026/05/08</span>
+                        </div>
+                    </a>
+                </div>
+            </section>
+
+            <!-- ===== 5. 生活型態與衛教 ===== -->
+            <section class="category-section cat-life" data-category="生活型態與衛教">
+                <div class="category-header">
+                    <div class="category-icon">🥗</div>
+                    <h2>生活型態與衛教</h2>
+                    <span class="category-count">3 個工具</span>
+                </div>
+                <div class="card-grid">
+                    <a href="tools/hpa/ibw_calculator.html" class="tool-card" id="card-ibw">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <rect x="5.5" y="6" width="37" height="37" rx="9" fill="#bbc7a8"/>
+                                <rect x="5.5" y="5" width="37" height="35.5" rx="9"/>
+                                <path d="M12 16c6.2-7 17.8-7 24 0l-6.4 7.4c-3.2-2.6-8-2.6-11.2 0Z" fill="#51634f"/>
+                                <path d="m24 20 5-6" stroke="#f2c67e" stroke-width="2.2"/>
+                                <circle cx="24" cy="20" r="1.8" fill="#ffe6b2"/>
+                                <g fill="none" stroke="#bdc6af" stroke-width="2"><path d="M13.5 28v5m4-5v5m13-5v5m4-5v5"/></g>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">理想體重與 BMI 計算器</h3>
+                        <div class="tooltip-content">
+                            依據國健署標準計算 BMI 與理想體重 (IBW)。自動判定體位分類，並計算距離健康體重範圍所需調整之公斤數。
+                            <span class="status-badge">最後更新: 2026/05/11</span>
+                        </div>
+                    </a>
+
+                    <a href="tools/hpa/water_calculator.html" class="tool-card" id="card-water">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <path d="m9 7 3.8 32.1a4.4 4.4 0 0 0 4.4 3.9h13.6a4.4 4.4 0 0 0 4.4-3.9L39 7Z" fill="#c7e4e3"/>
+                                <path d="m12.1 10 1.4 12.4c7-4.7 13.8 3.8 21 .4L36 10Z" fill="#507e8b"/>
+                                <path d="M13.5 22.4c6.3-5.6 13.5 2.5 21 .4l-.5 3.8c-6.4 3-14.1-4.9-20.1-.1Z" fill="#92c8cc"/>
+                                <path d="M9 7h30" stroke="#fff4dd" stroke-width="3" fill="none"/>
+                                <path d="m17.3 28 .9 7.7" fill="none" stroke="#f1fbf4" stroke-width="2.3"/>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">每日飲水量計算器</h3>
+                        <div class="tooltip-content">
+                            依據 NASEM 與 EFSA 科學實證模型。提供基於體重與活動量的水分需求估算，並自動扣除食物佔比，精確計算純水攝取量。
+                            <span class="status-badge">最後更新: 2026/05/12</span>
+                        </div>
+                    </a>
+
+                    <a href="tools/hpa/calorie_calculator.html" class="tool-card" id="card-calorie">
+                        <div class="app-icon">
+                            <svg class="app-glyph" viewBox="0 0 48 48" aria-hidden="true">
+                                <path d="M26 3c2.1 8.8-4.9 12.5-3.3 18.3 3.4-1.5 5.6-4.8 6.1-8.8C36 18 41 24 40 31.2 39 38.5 32.8 44 24 44 14.1 44 7.4 37.7 7.6 29.3c.2-5.8 3.4-10.6 7.8-14.9-.2 3.7.5 6 2 7.5C16 15.5 19 9 26 3Z" fill="#ffe3aa"/>
+                                <path d="M24 44c-5.5-.9-9-4.3-8.8-8.7.2-4 3.1-7.1 6.3-10.5-.2 3 1 5.1 2.4 6.3 3.6-2.8 5.4-6.5 5.2-10.2 4.7 5.4 5.5 10.5 3.6 15.3-1.4 3.6-4.4 6.2-8.7 7.8Z" fill="#dc9664"/>
+                                <path d="M24 44c-3.7-2.9-3.7-6.8-.2-10.3.3 1.8 1.2 2.7 2.1 3.4 1.1-1 1.8-2.3 2.2-3.6 1.3 5-.3 8.4-4.1 10.5Z"/>
+                            </svg>
+                        </div>
+                        <h3 class="app-label">每日所需熱量 (TDEE)</h3>
+                        <div class="tooltip-content">
+                            依據國健署 DRIs 第八版實證公式。提供精確模式 (EER) 與臨床簡易模式切換，輔助體重管理與營養衛教。
+                            <span class="status-badge">最後更新: 2026/05/18</span>
+                        </div>
+                    </a>
+                </div>
+            </section>
+
+        </div>
+
+        <div class="empty-state" id="empty-state" role="status" aria-live="polite">
+            <p>找不到符合條件的臨床工具</p>
+            <span>請嘗試其他關鍵字（例如：血脂、腎功能、BMI、健保）或按 Esc 清除搜尋</span>
+        </div>
 
     </main>
 
     <div class="footer">
-        © 2026 大容診所 | 系統版本: 2.5.6
+        © 2026 大容診所 | 系統版本: 2.6.0
     </div>
 
     <script>
@@ -724,24 +1229,20 @@
                 label.textContent = theme === 'dark' ? '淺色模式' : '深色模式';
             }
 
-            // 1. Check localStorage first
             const saved = localStorage.getItem(STORAGE_KEY);
             if (saved) {
                 applyTheme(saved);
             } else {
-                // 2. Fall back to system preference
                 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
                 applyTheme(prefersDark ? 'dark' : 'light');
             }
 
-            // 3. Listen for system preference changes (only if no manual override)
             window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
                 if (!localStorage.getItem(STORAGE_KEY)) {
                     applyTheme(e.matches ? 'dark' : 'light');
                 }
             });
 
-            // 4. Manual toggle
             toggle.addEventListener('click', () => {
                 const current = html.getAttribute('data-theme');
                 const next = current === 'dark' ? 'light' : 'dark';
@@ -751,12 +1252,124 @@
         })();
 
         // ==========================================
-        // Staggered card entrance animations
+        // View Mode Toggle (Grouped vs Home Screen)
+        // ==========================================
+        (function () {
+            const stage = document.getElementById('apps-stage');
+            const buttons = document.querySelectorAll('[data-view-btn]');
+            const VIEW_KEY = 'clinic-dashboard-view';
+
+            function applyView(view) {
+                const safeView = view === 'home' ? 'home' : 'grouped';
+                stage.setAttribute('data-view', safeView);
+                buttons.forEach((btn) => {
+                    const active = btn.getAttribute('data-view-btn') === safeView;
+                    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                });
+            }
+
+            applyView(localStorage.getItem(VIEW_KEY) || 'grouped');
+
+            buttons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const nextView = btn.getAttribute('data-view-btn');
+                    applyView(nextView);
+                    localStorage.setItem(VIEW_KEY, nextView);
+                });
+            });
+        })();
+
+        // ==========================================
+        // Spotlight Live Search Filter
+        // ==========================================
+        (function () {
+            const searchInput = document.getElementById('app-search');
+            const clearBtn = document.getElementById('search-clear');
+            const sections = document.querySelectorAll('.category-section');
+            const emptyState = document.getElementById('empty-state');
+
+            function filterTools() {
+                const query = searchInput.value.trim().toLowerCase();
+                clearBtn.classList.toggle('visible', query.length > 0);
+
+                let totalVisible = 0;
+
+                sections.forEach((section) => {
+                    const categoryText = (section.getAttribute('data-category') || '').toLowerCase();
+                    const cards = section.querySelectorAll('.tool-card');
+                    let sectionVisible = 0;
+
+                    cards.forEach((card) => {
+                        const titleEl = card.querySelector('.app-label');
+                        const tooltipEl = card.querySelector('.tooltip-content');
+                        const haystack = [
+                            titleEl ? titleEl.textContent : '',
+                            tooltipEl ? tooltipEl.textContent : '',
+                            categoryText
+                        ].join(' ').toLowerCase();
+
+                        const match = !query || haystack.includes(query);
+                        card.classList.toggle('is-hidden', !match);
+                        if (match) {
+                            sectionVisible += 1;
+                            totalVisible += 1;
+                        }
+                    });
+
+                    section.classList.toggle('is-hidden', sectionVisible === 0);
+                });
+
+                emptyState.classList.toggle('visible', totalVisible === 0);
+            }
+
+            searchInput.addEventListener('input', filterTools);
+
+            clearBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                filterTools();
+                searchInput.focus();
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === '/' && document.activeElement !== searchInput && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                    e.preventDefault();
+                    searchInput.focus();
+                } else if (e.key === 'Escape' && document.activeElement === searchInput) {
+                    searchInput.value = '';
+                    filterTools();
+                    searchInput.blur();
+                }
+            });
+        })();
+
+        // ==========================================
+        // Tooltip Viewport Edge-Clamping & Entrance
         // ==========================================
         (function () {
             const cards = document.querySelectorAll('.tool-card');
+            const MARGIN = 12;
+
+            function clampTooltip(card) {
+                const tooltip = card.querySelector('.tooltip-content');
+                if (!tooltip) return;
+                card.style.setProperty('--tooltip-shift', '0px');
+                const rect = tooltip.getBoundingClientRect();
+                const vw = window.innerWidth;
+                let shift = 0;
+                if (rect.left < MARGIN) {
+                    shift = MARGIN - rect.left;
+                } else if (rect.right > vw - MARGIN) {
+                    shift = (vw - MARGIN) - rect.right;
+                }
+                if (shift !== 0) {
+                    card.style.setProperty('--tooltip-shift', shift + 'px');
+                }
+            }
+
             cards.forEach((card, i) => {
-                card.style.animationDelay = (0.04 + i * 0.03) + 's';
+                card.style.animationDelay = (0.03 + i * 0.028) + 's';
+                card.addEventListener('mouseenter', () => clampTooltip(card));
+                card.addEventListener('focus', () => clampTooltip(card));
             });
         })();
     </script>
