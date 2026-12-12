@@ -1,0 +1,1 @@
+# Clinic Assistant core package

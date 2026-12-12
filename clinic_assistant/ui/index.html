@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>大容診所｜健保跟診輔助</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Collapsed Pill Mode -->
+  <div id="pill-view" class="pill-view pywebview-drag-region" hidden>
+    <span id="pill-dot" class="pill-dot idle"></span>
+    <span id="pill-text" class="pill-text">待機中（候診清單）</span>
+    <button id="pill-expand-btn" class="icon-btn no-drag" title="展開卡片" aria-label="展開">▲</button>
+  </div>
+
+  <!-- Expanded Floating Card -->
+  <div id="card-view" class="card-view">
+    <header class="topbar pywebview-drag-region">
+      <div class="brand-group">
+        <span class="brand-title">大容跟診</span>
+        <span id="sync-badge" class="sync-badge idle">待機中</span>
+      </div>
+      <div class="win-actions no-drag">
+        <button id="collapse-btn" class="icon-btn" title="收折為小膠囊" aria-label="收折">▼</button>
+        <button id="close-btn" class="icon-btn close" title="關閉輔助視窗" aria-label="關閉">✕</button>
+      </div>
+    </header>
+
+    <nav class="module-tabs" aria-label="模組切換">
+      <button type="button" class="tab-btn active" data-tab="lipid_nhi_261">降血脂 2.6.1</button>
+      <button type="button" class="tab-btn disabled" disabled title="預留擴充槽：後續可掛接 SGLT2i / eGFR / 骨鬆等">＋ 慢性病預留</button>
+    </nav>
+
+    <!-- Idle / Waiting List View -->
+    <section id="idle-view" class="idle-view">
+      <div class="idle-card">
+        <p class="idle-title">尚未偵測到開啟中的病歷</p>
+        <p id="idle-reason" class="idle-sub">目前處於候診清單或未開啟看診視窗，已清空上一位資料。</p>
+      </div>
+    </section>
+
+    <!-- Active Patient Content -->
+    <main id="active-view" class="active-view" hidden>
+      <!-- Patient Header + Rx Status -->
+      <section class="patient-banner">
+        <div class="patient-meta">
+          <span id="pt-demo" class="pt-demo">--・--歲</span>
+          <div class="rx-badges">
+            <span id="drug-track-badge" class="track-badge" hidden>--</span>
+            <span id="rx-badge" class="rx-badge naive">未曾用藥</span>
+          </div>
+        </div>
+        <div id="rx-detail" class="rx-detail"></div>
+        <div id="target-banner" class="target-banner" hidden></div>
+      </section>
+
+      <!-- Dual-Track Verdict -->
+      <section class="verdict-grid">
+        <article id="card-new" class="verdict-card">
+          <div class="verdict-head">
+            <span class="verdict-title">表一・115/9/1 新制 <span id="active-track-new" class="active-track-pill" hidden>目前用藥</span></span>
+            <span id="badge-new" class="badge neutral">--</span>
+          </div>
+          <div id="cat-new" class="verdict-cat">--</div>
+          <div id="meta-new" class="verdict-meta">--</div>
+          <div id="reason-new" class="verdict-reason">--</div>
+          <div id="life-new" class="verdict-life"></div>
+        </article>
+
+        <article id="card-old" class="verdict-card">
+          <div class="verdict-head">
+            <span class="verdict-title">表二・特定品項 <span id="active-track-old" class="active-track-pill" hidden>目前用藥</span></span>
+            <span id="badge-old" class="badge neutral">--</span>
+          </div>
+          <div id="cat-old" class="verdict-cat">--</div>
+          <div id="meta-old" class="verdict-meta">--</div>
+          <div id="reason-old" class="verdict-reason">--</div>
+          <div id="life-old" class="verdict-life"></div>
+        </article>
+      </section>
+
+      <!-- TG Status Bar -->
+      <section id="tg-bar" class="tg-bar pending">
+        <span id="tg-badge" class="tg-pill">TG</span>
+        <span id="tg-text" class="tg-text">--</span>
+      </section>
+
+      <!-- Lipid Values & History -->
+      <section class="section-box">
+        <div class="section-head">
+          <span class="section-title">血脂數值 <small id="lipid-source-tag" class="source-tag">--</small></span>
+          <button type="button" id="restore-clinic-btn" class="mini-btn" hidden>還原最新本院</button>
+        </div>
+
+        <div id="no-lipids-msg" class="empty-msg" hidden>查無歷史血脂（可於下方輸入外院檢驗數值暫算）</div>
+
+        <div id="lipid-tiles" class="lipid-tiles">
+          <div class="tile"><span class="tile-lbl">TC</span><strong id="val-tc" class="tile-val">--</strong><span id="delta-tc" class="tile-delta"></span></div>
+          <div class="tile"><span class="tile-lbl">TG</span><strong id="val-tg" class="tile-val">--</strong><span id="delta-tg" class="tile-delta"></span></div>
+          <div class="tile"><span class="tile-lbl">HDL-C</span><strong id="val-hdl" class="tile-val">--</strong><span id="delta-hdl" class="tile-delta"></span></div>
+          <div class="tile"><span class="tile-lbl">LDL-C</span><strong id="val-ldl" class="tile-val">--</strong><span id="delta-ldl" class="tile-delta"></span></div>
+        </div>
+        <div id="lipid-error" class="inline-error" hidden></div>
+
+        <details id="history-details" class="sub-details">
+          <summary>歷次血脂紀錄 (<span id="history-count">0</span> 筆，點選可切換計算基準)</summary>
+          <div class="table-wrap">
+            <table class="history-table">
+              <thead>
+                <tr><th>日期</th><th>TC</th><th>TG</th><th>HDL</th><th>LDL</th><th>備註</th></tr>
+              </thead>
+              <tbody id="history-tbody"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <details id="external-details" class="sub-details">
+          <summary>手動輸入外院血脂（換人自動清空）</summary>
+          <div class="ext-grid">
+            <label>TC <input id="ext-tc" type="number" min="0" max="1000" step="0.1" placeholder="mg/dL"></label>
+            <label>TG <input id="ext-tg" type="number" min="0" max="10000" step="0.1" placeholder="mg/dL"></label>
+            <label>HDL <input id="ext-hdl" type="number" min="0" max="300" step="0.1" placeholder="mg/dL"></label>
+            <label>LDL <input id="ext-ldl" type="number" min="0" max="1000" step="0.1" placeholder="mg/dL"></label>
+          </div>
+          <div class="ext-actions">
+            <input id="ext-date" type="text" class="ext-date" placeholder="外院日期 (選填，如 115/11)">
+            <button type="button" id="apply-ext-btn" class="mini-btn primary">套用重算</button>
+          </div>
+        </details>
+      </section>
+
+      <!-- Risk Factors & Auto-Detected Evidence -->
+      <section class="section-box">
+        <div class="section-head">
+          <span class="section-title">臨床風險條件</span>
+          <span id="extra-labs-tag" class="extra-labs"></span>
+        </div>
+        <div id="risk-pills" class="risk-pills"></div>
+        <div id="risk-alerts" class="risk-alerts" hidden></div>
+
+        <details id="risk-details" class="sub-details">
+          <summary>調整／補齊風險因子（自動帶入可手動覆寫）</summary>
+          <div class="risk-groups">
+            <div class="risk-group-title">動脈粥樣硬化病史（非常高／極高風險）</div>
+            <div class="chk-grid">
+              <label class="chk"><input type="checkbox" data-risk="cad"><span>CAD 冠心病 <small class="ev" data-ev="cad"></small></span></label>
+              <label class="chk"><input type="checkbox" data-risk="acs"><span>ACS 急性冠心症 <small class="ev" data-ev="acs"></small></span></label>
+              <label class="chk"><input type="checkbox" data-risk="pci"><span>PCI / CABG 再通術</span></label>
+              <label class="chk"><input type="checkbox" data-risk="mi1y"><span>1年內急性 MI <small class="ev" data-ev="mi_1y"></small></span></label>
+              <label class="chk"><input type="checkbox" data-risk="miRecurrent"><span>反覆 MI (≥2次)</span></label>
+              <label class="chk"><input type="checkbox" data-risk="multivesselCad"><span>多支血管阻塞</span></label>
+              <label class="chk"><input type="checkbox" data-risk="cvd"><span>缺血性中風 / TIA <small class="ev" data-ev="cvd"></small></span></label>
+              <label class="chk"><input type="checkbox" data-risk="pad"><span>周邊動脈 PAD <small class="ev" data-ev="pad"></small></span></label>
+              <label class="chk"><input type="checkbox" data-risk="carotid"><span>頸動脈狹窄 <small class="ev" data-ev="carotid"></small></span></label>
+              <label class="chk"><input type="checkbox" data-risk="plaque"><span>影像顯著斑塊 ≥50%</span></label>
+            </div>
+
+            <div class="risk-group-title">重大共病（高風險）</div>
+            <div class="chk-grid">
+              <label class="chk"><input type="checkbox" data-risk="dm"><span>糖尿病 DM <small class="ev" data-ev="dm"></small></span></label>
+              <label class="chk"><input type="checkbox" data-risk="ckd"><span>慢性腎臟病 CKD <small class="ev" data-ev="ckd"></small></span></label>
+              <label class="chk"><input type="checkbox" data-risk="cac"><span>冠脈鈣化 CAC ≥ 400</span></label>
+            </div>
+
+            <div class="risk-group-title">一般心血管危險因子</div>
+            <div class="chk-grid">
+              <label class="chk"><input type="checkbox" data-risk="htn"><span>高血壓 HTN <small class="ev" data-ev="htn"></small></span></label>
+              <label class="chk"><input type="checkbox" data-risk="smoker"><span>目前吸菸</span></label>
+              <label class="chk"><input type="checkbox" data-risk="earlyCad"><span>早發冠心病家族史</span></label>
+              <label class="chk"><input type="checkbox" data-risk="metabolicSyndrome"><span>代謝症候群 (表一)</span></label>
+              <label class="chk"><input type="checkbox" data-risk="hdlTable1" id="chk-hdl1"><span>HDL 偏低・表一</span></label>
+              <label class="chk"><input type="checkbox" data-risk="hdlTable2" id="chk-hdl2"><span>HDL 偏低・表二</span></label>
+            </div>
+          </div>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <script src="lipid_rules.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
