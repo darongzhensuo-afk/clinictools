@@ -43,7 +43,7 @@ def calc_age(birth_roc: str, ref_date: date | None = None) -> int | None:
     return today.year - b.year - ((today.month, today.day) < (b.month, b.day))
 
 
-def build_patient_context(store: DbfStore, cid: str) -> dict | None:
+def build_patient_context(store: DbfStore, cid: str, title_gender: str | None = None) -> dict | None:
     """Assemble strictly read-only PatientContext from CO01M/CO18H/CO03M/CO03E/CO02P."""
     master = store.get_master()
     demo = master.get(cid)
@@ -69,7 +69,14 @@ def build_patient_context(store: DbfStore, cid: str) -> dict | None:
 
     drugs_master = store.get_drug_master()
     age = calc_age(demo["primary_birth"])
-    gender = "female" if demo["primary_sex"] == "2" else "male"
+    if demo["primary_sex"] in ("0", "2"):
+        gender = "female"
+    elif demo["primary_sex"] == "1":
+        gender = "male"
+    elif title_gender in ("male", "female"):
+        gender = title_gender
+    else:
+        gender = "male"
     gender_label = "女" if gender == "female" else "男"
 
     return {

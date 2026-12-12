@@ -16,7 +16,7 @@
 | **每日所需熱量 (TDEE)** | 2026/05/18 | 國健署 DRIs 第八版精確模式 (EER) 與臨床簡易模式 | `tools/hpa/calorie_calculator.html` |
 | **DVT 臨床評估與 Wells 指引** | 2026/06/06 | Modified Wells' Criteria (2003) 與年齡調整 D-dimer 排除標準 | `tools/cvd/dvt_calculator.html` |
 | **PRP 病歷自動生成系統** | 2026/06/19 | 再生醫學病歷標準化工具，支援超音波導引、注射部位、劑量選擇，一鍵生成英文 SOAP 病歷 | `tools/PRP record/PRP_Medical_Record_Generator.html` |
-| **大容診所跟診輔助（展望門診自動化）** | 2026/12/12 | 展望 WHT 三重核對跟診、唯讀 DBF 即時查詢、2.6.1 雙軌／DM 續用給付與表一表二藥品歸屬辨識 | `clinic_assistant/app.py` |
+| **大容診所跟診輔助（展望門診自動化）** | 2026/12/12 | 展望 WHT 三重核對跟診、唯讀 DBF 即時查詢、2.6.1 降血脂（含 DM 續用與表一/二藥品歸屬）＋ SGLT2i 三途徑自動給付判斷 | `clinic_assistant/app.py` |
 
 ## 🧠 醫學邏輯與健保規範摘要 (Medical Logic)
 ### 1. 理想體重與 BMI (國健署標準)
@@ -101,6 +101,19 @@
 
 
 ## 📜 開發歷史紀錄 (Development History)
+### 2026-12-12（跟診輔助新增 SGLT2i 三途徑給付、工作列同高收折與 WHT 辨識／關閉修正 v2.7.1）
+
+- **新增模組二：SGLT2i 健保給付自動評估 (`modules/sglt2i_nhi.py`, `ui/sglt2i_rules.js`)：**
+  - 自動帶入 `CO18H` 最新 `eGFR`、`UACR`、`HbA1c`，並自 `CO02P/CO09D` 辨識 SGLT2i 用藥史、Metformin、ACEI/ARB/ARNI 與 Beta-blocker 穩定治療 ≥ 4 週、口服降糖成分數提醒，以及區分健保碼 GLP-1 RA（計入禁忌）與自費 GLP-1（僅提示不阻擋）。
+  - 依健保 114/3/1 擴大給付規範（2.16＋T2DM）於獨立分頁並列判定 **T2DM**、**CKD (2.16.2)**、**HF (2.16.1)** 三途徑及 `eGFR < 15 / < 20` 安全警示，並自動檢核 `E10`／多囊腎／SLE／ANCA 血管炎／器官移植／12 週內急性心血管事件等排除碼。
+- **收折細長膠囊對齊 Windows 工作列 (`app.py`, `ui/style.css`)：**
+  - 設定 `min_size=(140, 28)` 解除 `pywebview` 預設 `100 px` 高度限制，並動態讀取 `Shell_TrayWnd` 工作列高度，使收折膠囊穩定呈現 `210 × 48` 細長列並依作用中分頁顯示摘要。
+- **展望視窗追蹤與關閉問題修正 (`core/wht_tracker.py`, `core/patient_context.py`, `ui/index.html`, `ui/app.js`)：**
+  - 修正 `CO01M.MSEX` 女性編碼實為 `'0'`（原誤用 `'2'`），補強 7 碼 `100****` 表頭 OCR 字元混淆／分段容錯與唯一三重備援。
+  - 修正展望視窗標題前置狀態標籤（如 `【同日就診】女  年齡:...`）導致的性別解析失敗。
+  - 將 `.pywebview-drag-region` 與右上角 `✕`/`▼`/`▲` 按鈕完全隔離並改為非同步關閉，解決點擊 `✕` 造成視窗向左上飄移及需連點的問題。
+- **本機驗證：** `node -c` 語法通過、[test_pipeline.py](clinic_assistant/tests/test_pipeline.py) 7 項單元與實機資料庫測試全數通過、`app.py --smoke-test` 通過。
+
 ### 2026-12-12（展望門診自動跟診輔助系統上線：健保 2.6.1 降血脂雙軌＋表一／表二藥品歸屬 v2.7.0）
 
 - **實測確認展望跟診介面：** 檢查 `WHT.EXE`（VFP 架構）未提供官方目前病歷介面，改採本機唯讀三層核對（鎖定執行路徑＋視窗標題性別／生日＋2x 表頭 WinRT OCR 與 `CO01M.DBF` 記憶體內交叉核對），通過 A → B → A 切換與回到候診清單自動清空驗證。
@@ -249,4 +262,4 @@
 - [ ] 增加 **心房顫動 (Af)** 之 CHADS2/CHA2DS2-VASc 評分。
 
 ---
-*整理日期：2026/12/12 | 系統版本：2.7.0*
+*整理日期：2026/12/12 | 系統版本：2.7.1*

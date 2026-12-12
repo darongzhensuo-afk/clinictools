@@ -7,29 +7,35 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Collapsed Pill Mode -->
-  <div id="pill-view" class="pill-view pywebview-drag-region" hidden>
-    <span id="pill-dot" class="pill-dot idle"></span>
-    <span id="pill-text" class="pill-text">待機中（候診清單）</span>
-    <button id="pill-expand-btn" class="icon-btn no-drag" title="展開卡片" aria-label="展開">▲</button>
+  <!-- Collapsed Pill Mode (slender, taskbar-height) -->
+  <div id="pill-view" class="pill-view" hidden>
+    <div class="pill-drag pywebview-drag-region">
+      <span id="pill-dot" class="pill-dot idle"></span>
+      <span id="pill-text" class="pill-text">候診待機</span>
+    </div>
+    <button id="pill-expand-btn" class="icon-btn pill-expand" title="展開卡片" aria-label="展開">▲</button>
   </div>
 
   <!-- Expanded Floating Card -->
   <div id="card-view" class="card-view">
-    <header class="topbar pywebview-drag-region">
-      <div class="brand-group">
+    <header class="topbar">
+      <div class="brand-group pywebview-drag-region">
         <span class="brand-title">大容跟診</span>
         <span id="sync-badge" class="sync-badge idle">待機中</span>
       </div>
-      <div class="win-actions no-drag">
+      <div class="win-actions">
         <button id="collapse-btn" class="icon-btn" title="收折為小膠囊" aria-label="收折">▼</button>
         <button id="close-btn" class="icon-btn close" title="關閉輔助視窗" aria-label="關閉">✕</button>
       </div>
     </header>
 
     <nav class="module-tabs" aria-label="模組切換">
-      <button type="button" class="tab-btn active" data-tab="lipid_nhi_261">降血脂 2.6.1</button>
-      <button type="button" class="tab-btn disabled" disabled title="預留擴充槽：後續可掛接 SGLT2i / eGFR / 骨鬆等">＋ 慢性病預留</button>
+      <button type="button" class="tab-btn active" data-tab="lipid_nhi_261">
+        降血脂 2.6.1 <span id="tab-dot-lipid" class="tab-dot idle"></span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="sglt2i_nhi">
+        SGLT2i 給付 <span id="tab-dot-sglt2i" class="tab-dot idle"></span>
+      </button>
     </nav>
 
     <!-- Idle / Waiting List View -->
@@ -42,6 +48,8 @@
 
     <!-- Active Patient Content -->
     <main id="active-view" class="active-view" hidden>
+      <!-- Panel 1: Lipid NHI 2.6.1 -->
+      <div id="panel-lipid" class="tab-panel">
       <!-- Patient Header + Rx Status -->
       <section class="patient-banner">
         <div class="patient-meta">
@@ -175,10 +183,90 @@
           </div>
         </details>
       </section>
+      </div>
+
+      <!-- Panel 2: SGLT2i NHI -->
+      <div id="panel-sglt2i" class="tab-panel" hidden>
+        <section class="patient-banner">
+          <div class="patient-meta">
+            <span id="s2-pt-demo" class="pt-demo">--・--歲</span>
+            <div class="rx-badges">
+              <span id="s2-overall-badge" class="badge neutral">--</span>
+              <span id="s2-rx-badge" class="rx-badge naive">未曾開立</span>
+            </div>
+          </div>
+          <div id="s2-rx-detail" class="rx-detail"></div>
+          <div id="s2-safety-alert" class="s2-alert" hidden></div>
+        </section>
+
+        <section class="section-box">
+          <div class="section-head">
+            <span class="section-title">核心指標（自動帶入可手動修改）</span>
+            <button type="button" id="s2-restore-btn" class="mini-btn" hidden>還原本院</button>
+          </div>
+          <div class="s2-inputs">
+            <label>
+              <span>eGFR <small id="s2-egfr-dt" class="s2-dt"></small></span>
+              <input id="s2-egfr" type="number" min="0" max="200" step="0.1" placeholder="必填">
+            </label>
+            <label>
+              <span>UACR <small id="s2-uacr-dt" class="s2-dt"></small></span>
+              <input id="s2-uacr" type="number" min="0" max="20000" step="0.1" placeholder="mg/g">
+            </label>
+            <label>
+              <span>LVEF % <small class="s2-dt">心超</small></span>
+              <input id="s2-lvef" type="number" min="5" max="90" step="1" placeholder="選填">
+            </label>
+          </div>
+        </section>
+
+        <section class="s2-pathways">
+          <article id="s2-card-t2dm" class="s2-path-card">
+            <div class="verdict-head">
+              <span class="verdict-title">途徑一：第二型糖尿病 (T2DM)</span>
+              <span id="s2-badge-t2dm" class="badge neutral">--</span>
+            </div>
+            <div id="s2-reason-t2dm" class="verdict-reason">--</div>
+          </article>
+
+          <article id="s2-card-ckd" class="s2-path-card">
+            <div class="verdict-head">
+              <span class="verdict-title">途徑二：慢性腎臟病 (CKD 2.16.2)</span>
+              <span id="s2-badge-ckd" class="badge neutral">--</span>
+            </div>
+            <div id="s2-reason-ckd" class="verdict-reason">--</div>
+          </article>
+
+          <article id="s2-card-hf" class="s2-path-card">
+            <div class="verdict-head">
+              <span class="verdict-title">途徑三：心臟衰竭 (HF 2.16.1)</span>
+              <span id="s2-badge-hf" class="badge neutral">--</span>
+            </div>
+            <div id="s2-reason-hf" class="verdict-reason">--</div>
+          </article>
+        </section>
+
+        <section class="section-box">
+          <div class="section-head">
+            <span class="section-title">條件核對與排除檢核</span>
+            <span id="s2-oad-tag" class="extra-labs"></span>
+          </div>
+          <div id="s2-alerts" class="risk-alerts" hidden></div>
+          <div class="s2-chk-list">
+            <label class="chk"><input type="checkbox" data-s2="hasDM"><span>確診第二型糖尿病 (T2DM) <small class="ev" data-s2-ev="hasDM"></small></span></label>
+            <label class="chk"><input type="checkbox" data-s2="hasMetformin"><span>已使用最大耐受劑量 Metformin <small class="ev" data-s2-ev="hasMetformin"></small></span></label>
+            <label class="chk"><input type="checkbox" data-s2="hasGLP1"><span>近90天併用健保 GLP-1 RA（不可併用） <small class="ev" data-s2-ev="hasGLP1"></small></span></label>
+            <label class="chk"><input type="checkbox" data-s2="hasAceiArb4w"><span>穩定使用 ACEI/ARB/ARNI ≥ 4週 <small class="ev" data-s2-ev="hasAceiArb4w"></small></span></label>
+            <label class="chk"><input type="checkbox" data-s2="inCKDPlan"><span>已加入 Early-CKD / Pre-ESRD 照護計畫</span></label>
+            <label class="chk"><input type="checkbox" data-s2="hasHF"><span>心衰 NYHA II-IV 且 ACEI/ARB/ARNI + BB ≥ 4週 <small class="ev" data-s2-ev="hasHF"></small></span></label>
+          </div>
+        </section>
+      </div>
     </main>
   </div>
 
   <script src="lipid_rules.js"></script>
+  <script src="sglt2i_rules.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

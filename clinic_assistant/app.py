@@ -11,6 +11,7 @@ from pathlib import Path
 import webview
 import win32api
 import win32con
+import win32gui
 
 BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
@@ -23,7 +24,7 @@ from core.wht_tracker import WhtTracker, ensure_dpi_aware  # noqa: E402
 from modules import get_registered_modules  # noqa: E402
 
 EXPANDED_SIZE = (420, 680)
-COLLAPSED_SIZE = (240, 46)
+COLLAPSED_WIDTH = 210
 EDGE_MARGIN = 12
 
 REASON_ZH = {
@@ -44,6 +45,19 @@ def get_work_area() -> tuple[int, int, int, int]:
         return info["Work"]
     except Exception:
         return (0, 0, 1920, 1032)
+
+
+def get_taskbar_height() -> int:
+    try:
+        tb = win32gui.FindWindow("Shell_TrayWnd", None)
+        if tb:
+            _, top, _, bottom = win32gui.GetWindowRect(tb)
+            h = bottom - top
+            if 28 <= h <= 64:
+                return h
+    except Exception:
+        pass
+    return 40
 
 
 class JsApi:
@@ -122,7 +136,7 @@ class ClinicAssistantController:
         if eval_key == self._last_eval_key:
             return False, self._current_payload
 
-        ctx = build_patient_context(self.store, cid)
+        ctx = build_patient_context(self.store, cid, title_gender=poll.get("title_gender"))
         if ctx is None:
             return False, self._current_payload
 
@@ -183,10 +197,13 @@ class ClinicAssistantController:
         if self.window is None or collapsed == self._is_collapsed:
             return
         self._is_collapsed = collapsed
-        w, h = COLLAPSED_SIZE if collapsed else EXPANDED_SIZE
+        tb_h = get_taskbar_height()
+        w, h = (COLLAPSED_WIDTH, tb_h) if collapsed else EXPANDED_SIZE
         _, _, wr, wb = get_work_area()
-        x = max(0, wr - w - EDGE_MARGIN)
-        y = max(0, wb - h - EDGE_MARGIN)
+        margin_x = 8 if collapsed else EDGE_MARGIN
+        margin_y = 4 if collapsed else EDGE_MARGIN
+        x = max(0, wr - w - margin_x)
+        y = max(0, wb - h - margin_y)
         try:
             self.window.resize(w, h)
             self.window.move(x, y)
@@ -198,11 +215,18 @@ class ClinicAssistantController:
 
     def close_app(self):
         self._stop_event.set()
-        if self.window is not None:
-            try:
-                self.window.destroy()
-            except Exception:
-                pass
+        win = self.window
+
+        def _do_destroy():
+            if win is not None:
+                try:
+                    win.destroy()
+                except Exception:
+                    pass
+            time.sleep(1.2)
+            os._exit(0)
+
+        threading.Thread(target=_do_destroy, daemon=True).start()
 
     def on_loaded(self):
         self._loaded_event.set()
@@ -211,12 +235,30 @@ class ClinicAssistantController:
                 time.sleep(0.5)
                 try:
                     ok = self.window.evaluate_js(
-                        "Boolean(window.LipidRules && typeof window.LipidRules.evaluateAll === 'function' && typeof window.onClinicStateUpdate === 'function')"
+                        "Boolean(window.LipidRules && typeof window.LipidRules.evaluateAll === 'function' "
+                        "&& window.Sglt2iRules && typeof window.Sglt2iRules.evaluateAll === 'function' "
+                        "&& typeof window.onClinicStateUpdate === 'function' "
+                        "&& document.getElementById('close-btn').closest('.pywebview-drag-region') === null "
+                        "&& document.getElementById('collapse-btn').closest('.pywebview-drag-region') === null "
+                        "&& document.getElementById('pill-expand-btn').closest('.pywebview-drag-region') === null)"
                     )
+                    tb_h = get_taskbar_height()
                     self.set_collapsed(True)
-                    time.sleep(0.2)
+                    time.sleep(0.25)
+                    hwnd = win32gui.FindWindow(None, "大容診所｜健保跟診輔助")
+                    collapsed_h = None
+                    collapsed_w = None
+                    if hwnd:
+                        l, t, r, b = win32gui.GetWindowRect(hwnd)
+                        collapsed_w = r - l
+                        collapsed_h = b - t
                     self.set_collapsed(False)
-                    print(json.dumps({"smoke_test_ok": bool(ok)}, ensure_ascii=False))
+                    print(json.dumps({
+                        "smoke_test_ok": bool(ok),
+                        "taskbar_height": tb_h,
+                        "collapsed_width": collapsed_w,
+                        "collapsed_height": collapsed_h,
+                    }, ensure_ascii=False))
                 except Exception as exc:
                     print(json.dumps({"smoke_test_ok": False, "error": repr(exc)}, ensure_ascii=False))
                 finally:
@@ -247,6 +289,7 @@ def main():
         js_api=api,
         width=w,
         height=h,
+        min_size=(140, 28),
         x=x,
         y=y,
         frameless=True,

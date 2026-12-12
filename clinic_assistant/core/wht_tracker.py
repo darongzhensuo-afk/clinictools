@@ -134,12 +134,81 @@ def capture_window(hw: int):
     return None, None
 
 
-def parse_title_fields(title: str) -> dict[str, str]:
-    m_sex = re.match(r"^\s*([男女])", title)
-    sex_code = {"男": "1", "女": "2"}.get(m_sex.group(1), "") if m_sex else ""
+def parse_title_fields(title: str) -> dict:
+    prefix = title.split("年齡:", 1)[0] if "年齡:" in title else title[:24]
+    m_sex = re.search(r"([男女])\s*$", prefix) or re.search(r"([男女])", prefix)
+    gender_label = m_sex.group(1) if m_sex else ""
+    sex_codes = {"男": {"1"}, "女": {"0", "2"}}.get(gender_label, set())
     m_birth = re.search(r"生日:(\d{6,7})", title)
     birth = m_birth.group(1) if m_birth else ""
-    return {"sex_code": sex_code, "birth": birth}
+    m_tel = re.search(r"電話:([\d\-]+)", title)
+    tel = re.sub(r"\D", "", m_tel.group(1)) if m_tel else ""
+    return {
+        "gender_label": gender_label,
+        "sex_codes": sex_codes,
+        "birth": birth,
+        "tel": tel,
+    }
+
+
+_OCR_DIGIT_TRANS = str.maketrans("OoDQIl|i", "00001111")
+
+
+def _rect_xy(rect) -> tuple[float, float]:
+    if isinstance(rect, tuple):
+        return float(rect[0]), float(rect[1])
+    return float(rect.x), float(rect.y)
+
+
+def _extract_candidate_ids(
+    lines: list[tuple[str, list]],
+    full_w: int,
+    full_h: int,
+    y_offset: float = 0.0,
+    scale: float = 2.0,
+) -> tuple[set[str], str]:
+    candidate_ids: set[str] = set()
+    toolbar_chunks: list[str] = []
+
+    def add_digits_from(s: str, allow_ocr_fix: bool = False):
+        for m in re.findall(r"(?<![A-Za-z0-9])\d{2,7}(?![A-Za-z0-9])", s):
+            cid = clean_id(m)
+            if cid:
+                candidate_ids.add(cid)
+        if allow_ocr_fix and s.isascii() and 2 <= len(s) <= 8:
+            fixed = s.translate(_OCR_DIGIT_TRANS)
+            for m in re.findall(r"(?<![A-Za-z0-9])\d{2,7}(?![A-Za-z0-9])", fixed):
+                cid = clean_id(m)
+                if cid:
+                    candidate_ids.add(cid)
+
+    for text, words in lines:
+        id_zone_tokens: list[str] = []
+        for word, rect in words:
+            rx, ry = _rect_xy(rect)
+            x_ratio = (rx / scale) / full_w if full_w else 0.0
+            y_ratio = ((ry / scale) - y_offset) / full_h if full_h else 0.0
+            if 0.02 <= y_ratio <= 0.13:
+                if x_ratio < 0.48:
+                    toolbar_chunks.append(word)
+                if x_ratio < 0.24:
+                    add_digits_from(word, allow_ocr_fix=(x_ratio < 0.22))
+                    if x_ratio < 0.22 and word.isascii() and len(word) <= 7:
+                        id_zone_tokens.append(word)
+        if len(id_zone_tokens) >= 2:
+            joined = "".join(id_zone_tokens)
+            add_digits_from(joined, allow_ocr_fix=True)
+        if words:
+            wx = min(_rect_xy(r)[0] for _, r in words) / scale
+            wy = (min(_rect_xy(r)[1] for _, r in words) / scale) - y_offset
+            x_ratio = wx / full_w if full_w else 0.0
+            y_ratio = wy / full_h if full_h else 0.0
+            if 0.02 <= y_ratio <= 0.13 and x_ratio < 0.48:
+                toolbar_chunks.append(text)
+                if x_ratio < 0.24:
+                    add_digits_from(text, allow_ocr_fix=False)
+
+    return candidate_ids, "\n".join(toolbar_chunks)
 
 
 async def recognize_lines(img: Image.Image, engine) -> list[tuple[str, list]]:
@@ -190,6 +259,7 @@ class WhtTracker:
     def _clear_fastpath(self):
         self._last_fingerprint = None
         self._last_cid = None
+        self._last_title_gender = None
 
     def poll(self) -> dict:
         """Poll current WHT.EXE state. Never writes PII to disk or logs."""
@@ -220,7 +290,12 @@ class WhtTracker:
         strip_hash = hashlib.blake2b(id_strip.resize((80, 24)).tobytes(), digest_size=12).hexdigest()
         fp = (win["hwnd"], win["title"], strip_hash)
         if fp == self._last_fingerprint and self._last_cid:
-            return {"status": "confirmed", "reason": "fastpath", "cid": self._last_cid}
+            return {
+                "status": "confirmed",
+                "reason": "fastpath",
+                "cid": self._last_cid,
+                "title_gender": self._last_title_gender,
+            }
 
         self._ensure_ocr()
         if self._engine is None:
@@ -241,48 +316,43 @@ class WhtTracker:
             return {"status": "no_chart", "reason": "insufficient_ui_anchors", "cid": None}
 
         y_offset = 30.0 if capture_mode == "PrintWindow" else 0.0
-        candidate_ids = set()
-        toolbar_chunks = []
-        for text, words in lines:
-            for word, rect in words:
-                x_orig = rect.x / scale
-                y_orig = (rect.y / scale) - y_offset
-                y_ratio = y_orig / full_h if full_h else 0.0
-                x_ratio = x_orig / full_w if full_w else 0.0
-                if 0.02 <= y_ratio <= 0.12:
-                    if x_ratio < 0.45:
-                        toolbar_chunks.append(word)
-                    if x_ratio < 0.18:
-                        for m in re.findall(r"(?<!\d)\d{2,7}(?!\d)", word):
-                            cid = clean_id(m)
-                            if cid:
-                                candidate_ids.add(cid)
-            if words:
-                wx = min(r.x for _, r in words) / scale
-                wy = (min(r.y for _, r in words) / scale) - y_offset
-                if 0.02 <= (wy / full_h) <= 0.12 and (wx / full_w) < 0.45:
-                    toolbar_chunks.append(text)
-                    if (wx / full_w) < 0.18:
-                        for m in re.findall(r"(?<![A-Za-z0-9])\d{2,7}(?![A-Za-z0-9])", text):
-                            cid = clean_id(m)
-                            if cid:
-                                candidate_ids.add(cid)
-
-        toolbar_text = "\n".join(toolbar_chunks)
+        candidate_ids, toolbar_text = _extract_candidate_ids(lines, full_w, full_h, y_offset=y_offset, scale=scale)
         title_fields = parse_title_fields(win["title"])
+        title_gender = (
+            "female" if title_fields["gender_label"] == "女"
+            else ("male" if title_fields["gender_label"] == "男" else None)
+        )
         master = self.store.get_master()
 
-        verified_cids = []
-        for cid in sorted(candidate_ids & master.keys()):
-            rec = master[cid]
+        def _matches_title_and_name(rec: dict) -> bool:
             name_ok = any(len(n) >= 2 and n in toolbar_text for n in rec["names"])
-            sex_ok = bool(title_fields["sex_code"]) and title_fields["sex_code"] in rec["sex"]
+            sex_ok = True if (not rec["sex"] or not title_fields["sex_codes"]) else bool(title_fields["sex_codes"] & rec["sex"])
             if rec["birth"]:
                 birth_ok = bool(title_fields["birth"]) and title_fields["birth"] in rec["birth"]
             else:
                 birth_ok = True
-            if name_ok and sex_ok and birth_ok:
-                verified_cids.append(cid)
+            return name_ok and sex_ok and birth_ok
+
+        verified_cids = [cid for cid in sorted(candidate_ids & master.keys()) if _matches_title_and_name(master[cid])]
+
+        # Strict unique 3-way fallback if OCR garbled a digit in the chart ID
+        if len(verified_cids) == 0 and title_fields["sex_codes"] and len(title_fields["birth"]) >= 6:
+            fallback = [
+                cid for cid, rec in master.items()
+                if rec["birth"]
+                and title_fields["birth"] in rec["birth"]
+                and _matches_title_and_name(rec)
+            ]
+            if len(fallback) > 1 and title_fields["tel"]:
+                t_tel = title_fields["tel"]
+                tel_filtered = [
+                    cid for cid in fallback
+                    if any(t and (t == t_tel or t_tel.endswith(t) or t.endswith(t_tel)) for t in master[cid]["tel"])
+                ]
+                if len(tel_filtered) == 1:
+                    fallback = tel_filtered
+            if len(fallback) == 1:
+                verified_cids = fallback
 
         if len(verified_cids) != 1:
             self._clear_fastpath()
@@ -292,4 +362,10 @@ class WhtTracker:
         confirmed_cid = verified_cids[0]
         self._last_fingerprint = fp
         self._last_cid = confirmed_cid
-        return {"status": "confirmed", "reason": "ocr_verified", "cid": confirmed_cid}
+        self._last_title_gender = title_gender
+        return {
+            "status": "confirmed",
+            "reason": "ocr_verified",
+            "cid": confirmed_cid,
+            "title_gender": title_gender,
+        }

@@ -16,8 +16,9 @@ if str(BASE_DIR) not in sys.path:
 from core.config import resolve_visw_dir  # noqa: E402
 from core.dbf_store import DbfStore  # noqa: E402
 from core.patient_context import build_patient_context  # noqa: E402
-from core.wht_tracker import WhtTracker  # noqa: E402
+from core.wht_tracker import WhtTracker, _extract_candidate_ids, parse_title_fields  # noqa: E402
 from modules.lipid_nhi_261 import LipidNhi261Module, classify_drug, classify_lipid_track  # noqa: E402
+from modules.sglt2i_nhi import Sglt2iNhiModule  # noqa: E402
 
 
 def to_roc7(d: date) -> str:
@@ -196,6 +197,105 @@ class TestClinicalRulesAndClassifier(unittest.TestCase):
         proc = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
         self.assertIn("JS_RULES_OK", proc.stdout)
 
+    def test_sglt2i_module_and_js_rules(self):
+        mod = Sglt2iNhiModule()
+        today = date(2026, 12, 12)
+        d_old = to_roc7(today - timedelta(days=40))
+        d_new = to_roc7(today - timedelta(days=5))
+        drugs_master = {
+            "OMETF": {"kdrug": "OMETF", "dno": "AC386801G0", "datc": "A10BA02", "desc1": "Metformin 500mg", "desc2": "", "display_name": "Metformin"},
+            "OCOZA": {"kdrug": "OCOZA", "dno": "AC45847100", "datc": "C09CA01", "desc1": "Losartan 50mg", "desc2": "", "display_name": "Losartan"},
+            "IMOUN2": {"kdrug": "IMOUN2", "dno": "", "datc": "", "desc1": "猛健樂注射劑2.5mg", "desc2": "MOUNJARO", "display_name": "Mounjaro"},
+            "IOZEM": {"kdrug": "IOZEM", "dno": "KC01107216", "datc": "A10BJ06", "desc1": "Ozempic", "desc2": "", "display_name": "Ozempic"},
+        }
+        # Self-pay GLP-1 (IMOUN2) must NOT trigger hasGLP1; ACEI/ARB 40d ago triggers hasAceiArb4w
+        ctx = {
+            "cid": "901",
+            "k7": "0000901",
+            "demographics": {"gender": "male", "gender_label": "男", "age": 58, "birth_roc": "0570101"},
+            "labs": [
+                {"HDATE": d_new, "HDSCP": "eGFR(CKD-EPI)", "HVAL": "42"},
+                {"HDATE": d_new, "HDSCP": "Microalbumin/creatinine(U)", "HVAL": "350"},
+                {"HDATE": d_new, "HDSCP": "HbA1c", "HVAL": "7.3"},
+            ],
+            "dx_m": [{"IDATE": d_new, "LACD01": "E11.9", "LACD02": "N18.3", "LACD03": "", "LACD04": "", "LACD05": ""}],
+            "dx_e": [],
+            "rx": [
+                {"PDATE": d_old, "KDRUG": "OCOZA", "PDAY": "28", "PTQTY": "28"},
+                {"PDATE": d_new, "KDRUG": "OMETF", "PDAY": "28", "PTQTY": "28"},
+                {"PDATE": d_new, "KDRUG": "IMOUN2", "PDAY": "28", "PTQTY": "1"},
+            ],
+            "drugs_master": drugs_master,
+            "today": today,
+        }
+        res = mod.evaluate(ctx)
+        self.assertTrue(res["auto_flags"]["hasDM"]["checked"])
+        self.assertTrue(res["auto_flags"]["hasMetformin"]["checked"])
+        self.assertFalse(res["auto_flags"]["hasGLP1"]["checked"])
+        self.assertTrue(res["auto_flags"]["hasAceiArb4w"]["checked"])
+        self.assertIsNotNone(res["rx_info"]["self_pay_glp1_note"])
+
+        # NHI GLP-1 (IOZEM) must trigger hasGLP1; E10 must flag T1DM exclusion
+        ctx["dx_m"] = [{"IDATE": d_new, "LACD01": "E10.9", "LACD02": "", "LACD03": "", "LACD04": "", "LACD05": ""}]
+        ctx["rx"].append({"PDATE": d_new, "KDRUG": "IOZEM", "PDAY": "28", "PTQTY": "1"})
+        res2 = mod.evaluate(ctx)
+        self.assertTrue(res2["auto_flags"]["hasGLP1"]["checked"])
+        self.assertTrue(res2["exclusions"]["t1dm"])
+        self.assertFalse(res2["auto_flags"]["hasDM"]["checked"])
+
+        node = shutil.which("node")
+        if not node:
+            return
+        js_path = (BASE_DIR / "ui" / "sglt2i_rules.js").as_posix()
+        script = f"""
+        const assert = require('assert');
+        const S = require('{js_path}');
+        // T2DM eligible
+        const r1 = S.evaluateAll({{ egfr: 55, uacr: 20, lvef: null, hasDM: true, hasMetformin: true, hasGLP1: false }});
+        assert.strictEqual(r1.pathways.t2dm.eligible, true);
+        assert.strictEqual(r1.overallEligible, true);
+        // Blocked by NHI GLP-1
+        const r2 = S.evaluateAll({{ egfr: 55, hasDM: true, hasMetformin: true, hasGLP1: true }});
+        assert.strictEqual(r2.pathways.t2dm.eligible, false);
+        // CKD eligible (eGFR 25-60, UACR 200-5000, ACEI/ARB >=4w, CKD plan)
+        const r3 = S.evaluateAll({{ egfr: 42, uacr: 350, hasAceiArb4w: true, inCKDPlan: true }});
+        assert.strictEqual(r3.pathways.ckd.eligible, true);
+        // CKD missing plan -> ineligible
+        const r4 = S.evaluateAll({{ egfr: 42, uacr: 350, hasAceiArb4w: true, inCKDPlan: false }});
+        assert.strictEqual(r4.pathways.ckd.eligible, false);
+        // HF eligible
+        const r5 = S.evaluateAll({{ egfr: 48, lvef: 38, hasHF: true }});
+        assert.strictEqual(r5.pathways.hf.eligible, true);
+        // eGFR < 15 critical alert blocks overall
+        const r6 = S.evaluateAll({{ egfr: 14, hasDM: true, hasMetformin: true, isContinuingSglt2: true }});
+        assert.strictEqual(r6.overallEligible, false);
+        assert.ok(r6.safetyAlert.length > 0);
+        console.log('SGLT2_JS_OK');
+        """
+        proc = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+        self.assertIn("SGLT2_JS_OK", proc.stdout)
+
+    def test_female_msex_zero_and_7digit_id_ocr_extraction(self):
+        tf = parse_title_fields("女  年齡:55.1.2  生日:0600501  電話:0912-345678")
+        self.assertIn("0", tf["sex_codes"])
+        self.assertEqual(tf["birth"], "0600501")
+        self.assertEqual(tf["tel"], "0912345678")
+
+        tf_pref = parse_title_fields("【同日就診】女  年齡:60.2.1  生日:0550101  電話:0912-345678")
+        self.assertEqual(tf_pref["gender_label"], "女")
+        self.assertIn("0", tf_pref["sex_codes"])
+        self.assertEqual(tf_pref["birth"], "0550101")
+
+        # Direct 7-digit 100****
+        c1, _ = _extract_candidate_ids([("1001234測試姓名", [("1001234", (20, 100)), ("測試姓名", (200, 100))])], 1920, 1080, scale=2.0)
+        self.assertIn("1001234", c1)
+        # Confusable O/I in 100****
+        c2, _ = _extract_candidate_ids([("I0O1234測試", [("I0O1234", (20, 100))])], 1920, 1080, scale=2.0)
+        self.assertIn("1001234", c2)
+        # Split tokens "100" + "1234"
+        c3, _ = _extract_candidate_ids([("1001234", [("100", (20, 100)), ("1234", (90, 100))])], 1920, 1080, scale=2.0)
+        self.assertIn("1001234", c3)
+
 
 class TestReadOnlyClinicIntegration(unittest.TestCase):
     @classmethod
@@ -258,6 +358,17 @@ class TestReadOnlyClinicIntegration(unittest.TestCase):
         self.assertIsNotNone(ctx_a_warm)
 
         res_b = self.mod.evaluate(build_patient_context(self.store, cid_b))
+        s2_a = Sglt2iNhiModule().evaluate(ctx_a)
+        self.assertIn("hasDM", s2_a["auto_flags"])
+        self.assertIn("egfr", s2_a["labs"])
+
+        # Verify a real female (MSEX=='0') 100**** chart resolves gender='female'
+        master = self.store.get_master()
+        female_100 = next((c for c, rec in master.items() if c.startswith("100") and len(c) == 7 and rec["primary_sex"] == "0"), None)
+        self.assertIsNotNone(female_100)
+        ctx_f100 = build_patient_context(self.store, female_100)
+        self.assertEqual(ctx_f100["demographics"]["gender"], "female")
+        self.assertEqual(ctx_f100["demographics"]["gender_label"], "女")
 
         self.assertEqual(len(res_a["lipids"]), 3)
         self.assertEqual(len(res_b["lipids"]), 17)
