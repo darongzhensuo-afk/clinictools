@@ -16,7 +16,7 @@
 | **每日所需熱量 (TDEE)** | 2026/05/18 | 國健署 DRIs 第八版精確模式 (EER) 與臨床簡易模式 | `tools/hpa/calorie_calculator.html` |
 | **DVT 臨床評估與 Wells 指引** | 2026/06/06 | Modified Wells' Criteria (2003) 與年齡調整 D-dimer 排除標準 | `tools/cvd/dvt_calculator.html` |
 | **PRP 病歷自動生成系統** | 2026/06/19 | 再生醫學病歷標準化工具，支援超音波導引、注射部位、劑量選擇，一鍵生成英文 SOAP 病歷 | `tools/PRP record/PRP_Medical_Record_Generator.html` |
-| **大容診所跟診輔助（展望門診自動化）** | 2026/12/12 | 展望 WHT 三重核對跟診、唯讀 DBF 即時查詢、2.6.1 降血脂（含 DM 續用與表一/二藥品歸屬）＋ SGLT2i 三途徑自動給付判斷 | `clinic_assistant/app.py` |
+| **門診助手（展望門診自動化）** | 2026/12/14 | 展望 WHT 三重核對跟診、唯讀 DBF 即時查詢、2.6.1 降血脂＋SGLT2i 三途徑＋檢驗複製（單日縮寫／趨勢表）、系統列常駐與可調寬跑馬燈小卡 | `clinic_assistant/app.py` |
 
 ## 🧠 醫學邏輯與健保規範摘要 (Medical Logic)
 ### 1. 理想體重與 BMI (國健署標準)
@@ -101,6 +101,20 @@
 
 
 ## 📜 開發歷史紀錄 (Development History)
+### 2026-12-14（門診助手介面優化、系統列常駐與檢驗複製模組上線 v2.7.2）
+
+- **Win32 原生拖曳、左右調寬與跑馬燈小卡 (`app.py`, `ui/index.html`, `ui/style.css`, `ui/app.js`, `.gitignore`)：**
+  - 移除 `.pywebview-drag-region` 改採原生 Win32 游標追蹤拖曳（`GetCursorPos` + `SetWindowPos`），修正點選移動小卡時的突然位移，並將本機視窗座標與寬度記憶於 `config/ui_prefs.json`（已納入 `clinic_assistant/.gitignore`）。
+  - 收折小卡預設寬度加長至 `320px`（與 Windows 工作列同高），左右邊緣支援滑鼠拖曳調整寬度（`160–720px`）；文字超過顯示寬度時自動切換無縫跑馬燈捲動。
+- **系統列（System Tray）常駐與啟動不自動展開 (`app.py`, `ui/robot.ico`, `ui/app.js`)：**
+  - 啟動直接以收折小卡待機，點選／切換患者時不自動展開（回候診清單自動收折清空）。
+  - 小卡與展開卡片右上角新增 `—` 按鈕縮小至系統列，隱藏期間維持安靜並持續背景偵測、懸停顯示無個資即時摘要；左鍵單擊圖示還原小卡，右鍵選單提供「顯示小卡／展開完整卡片／結束程式」。
+  - 程式內標題、視窗標題、系統列提示與桌面捷徑統一更名為「門診助手」，並繪製多解析度醫療機器人圖示 `ui/robot.ico`。
+- **新增模組三：檢驗複製到病歷 (`core/patient_context.py`, `modules/lab_copy.py`, `ui/lab_formatter.js`, `app.py`)：**
+  - 自 `CO18H` 擴充讀取 `HPANNL`/`HRESULT`，自動排除 `BT/BP/BW/BH` 生命徵象並區分血／尿同名項目，將 `偏高/偏低/異常` 轉為 `↑/↓/*` 標記。
+  - 展開卡片新增「檢驗複製」分頁，支援**單日檢驗**（精簡縮寫＋異常箭頭，依日／類別／異常快速篩選與勾選）與**歷次趨勢表**（血脂／血糖／腎功／肝功／自選，等寬對齊、缺欄補 `-`、無數據日期自動略過），並於收折小卡新增一鍵複製按鈕搭配 `win32clipboard`（`\r\n` 相容展望編輯框）。
+- **本機驗證：** `node -c` 語法通過、[test_pipeline.py](clinic_assistant/tests/test_pipeline.py) 8 項單元與實機資料庫測試全數通過、`app.py --smoke-test`（含跑馬燈與系統列隱藏還原）通過。
+
 ### 2026-12-12（跟診輔助新增 SGLT2i 三途徑給付、工作列同高收折與 WHT 辨識／關閉修正 v2.7.1）
 
 - **新增模組二：SGLT2i 健保給付自動評估 (`modules/sglt2i_nhi.py`, `ui/sglt2i_rules.js`)：**
@@ -262,4 +276,4 @@
 - [ ] 增加 **心房顫動 (Af)** 之 CHADS2/CHA2DS2-VASc 評分。
 
 ---
-*整理日期：2026/12/12 | 系統版本：2.7.1*
+*整理日期：2026/12/14 | 系統版本：2.7.2*

@@ -3,27 +3,39 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>大容診所｜健保跟診輔助</title>
+  <title>門診助手</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Collapsed Pill Mode (slender, taskbar-height) -->
-  <div id="pill-view" class="pill-view" hidden>
-    <div class="pill-drag pywebview-drag-region">
+  <!-- Collapsed Pill Mode (slender, taskbar-height, horizontally resizable) -->
+  <div id="pill-view" class="pill-view">
+    <div id="pill-resize-left" class="pill-resize-handle left" title="拖曳調整小卡寬度"></div>
+    <div id="pill-drag" class="pill-drag" title="按住拖曳移動">
       <span id="pill-dot" class="pill-dot idle"></span>
-      <span id="pill-text" class="pill-text">候診待機</span>
+      <div id="pill-marquee" class="pill-marquee">
+        <div id="pill-marquee-track" class="pill-marquee-track">
+          <span id="pill-text" class="pill-text">候診待機</span>
+          <span id="pill-text-clone" class="pill-text pill-text-clone" aria-hidden="true"></span>
+        </div>
+      </div>
     </div>
-    <button id="pill-expand-btn" class="icon-btn pill-expand" title="展開卡片" aria-label="展開">▲</button>
+    <div class="pill-actions">
+      <button id="pill-copy-btn" class="icon-btn pill-btn pill-copy" title="一鍵複製最新重點檢驗" aria-label="複製最新重點檢驗">複</button>
+      <button id="pill-tray-btn" class="icon-btn pill-btn" title="縮小至系統列" aria-label="縮小至系統列">—</button>
+      <button id="pill-expand-btn" class="icon-btn pill-btn" title="展開卡片" aria-label="展開">▲</button>
+    </div>
+    <div id="pill-resize-right" class="pill-resize-handle right" title="拖曳調整小卡寬度"></div>
   </div>
 
   <!-- Expanded Floating Card -->
-  <div id="card-view" class="card-view">
+  <div id="card-view" class="card-view" hidden>
     <header class="topbar">
-      <div class="brand-group pywebview-drag-region">
-        <span class="brand-title">大容跟診</span>
+      <div id="card-drag" class="brand-group" title="按住拖曳移動">
+        <span class="brand-title">門診助手</span>
         <span id="sync-badge" class="sync-badge idle">待機中</span>
       </div>
       <div class="win-actions">
+        <button id="card-tray-btn" class="icon-btn" title="縮小至系統列" aria-label="縮小至系統列">—</button>
         <button id="collapse-btn" class="icon-btn" title="收折為小膠囊" aria-label="收折">▼</button>
         <button id="close-btn" class="icon-btn close" title="關閉輔助視窗" aria-label="關閉">✕</button>
       </div>
@@ -35,6 +47,9 @@
       </button>
       <button type="button" class="tab-btn" data-tab="sglt2i_nhi">
         SGLT2i 給付 <span id="tab-dot-sglt2i" class="tab-dot idle"></span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="lab_copy">
+        檢驗複製 <span id="tab-dot-lab" class="tab-dot idle"></span>
       </button>
     </nav>
 
@@ -262,11 +277,68 @@
           </div>
         </section>
       </div>
+
+      <!-- Panel 3: Lab Copy to Chart -->
+      <div id="panel-lab" class="tab-panel" hidden>
+        <section class="patient-banner lab-head-box">
+          <div class="patient-meta">
+            <span id="lab-pt-demo" class="pt-demo">--・--歲</span>
+            <div class="lab-mode-bar" role="group" aria-label="檢驗複製模式">
+              <button type="button" class="lab-mode-btn active" data-lab-mode="single">單日檢驗</button>
+              <button type="button" class="lab-mode-btn" data-lab-mode="trend">歷次趨勢表</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="lab-empty-msg" class="empty-msg" hidden>本院檢驗檔查無可複製的檢驗紀錄</div>
+
+        <section id="lab-single-box" class="section-box">
+          <div class="section-head">
+            <span class="section-title">檢驗日期</span>
+            <select id="lab-date-select" class="lab-date-select" aria-label="選擇檢驗日期"></select>
+          </div>
+          <div class="lab-chip-row">
+            <button type="button" class="lab-chip" data-lab-filter="chronic">三高慢病</button>
+            <button type="button" class="lab-chip" data-lab-filter="all">全部</button>
+            <button type="button" class="lab-chip" data-lab-filter="abnormal">僅異常</button>
+            <button type="button" class="lab-chip" data-lab-filter="clear">全清</button>
+          </div>
+          <div id="lab-item-grid" class="lab-item-grid"></div>
+        </section>
+
+        <section id="lab-trend-box" class="section-box" hidden>
+          <div class="section-head">
+            <span class="section-title">趨勢組別</span>
+            <div class="lab-chip-row tight">
+              <button type="button" class="lab-chip active" data-trend-rows="3">近3次</button>
+              <button type="button" class="lab-chip" data-trend-rows="5">近5次</button>
+              <button type="button" class="lab-chip" data-trend-rows="0">全部</button>
+            </div>
+          </div>
+          <div class="lab-chip-row">
+            <button type="button" class="lab-chip active" data-trend-preset="lipid">血脂</button>
+            <button type="button" class="lab-chip" data-trend-preset="dm">血糖</button>
+            <button type="button" class="lab-chip" data-trend-preset="renal">腎功</button>
+            <button type="button" class="lab-chip" data-trend-preset="liver">肝功</button>
+            <button type="button" class="lab-chip" data-trend-preset="custom">自選</button>
+          </div>
+          <div id="lab-custom-grid" class="lab-item-grid" hidden></div>
+        </section>
+
+        <section id="lab-preview-box" class="section-box">
+          <div class="section-head">
+            <span class="section-title">病歷貼上預覽 <small class="source-tag">可微調後複製</small></span>
+            <button type="button" id="lab-copy-btn" class="mini-btn primary lab-copy-btn">複製到剪貼簿</button>
+          </div>
+          <textarea id="lab-preview" class="lab-preview" rows="5" spellcheck="false" placeholder="請至少勾選一項檢驗數據"></textarea>
+        </section>
+      </div>
     </main>
   </div>
 
   <script src="lipid_rules.js"></script>
   <script src="sglt2i_rules.js"></script>
+  <script src="lab_formatter.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

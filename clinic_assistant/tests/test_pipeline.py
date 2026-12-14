@@ -17,6 +17,7 @@ from core.config import resolve_visw_dir  # noqa: E402
 from core.dbf_store import DbfStore  # noqa: E402
 from core.patient_context import build_patient_context  # noqa: E402
 from core.wht_tracker import WhtTracker, _extract_candidate_ids, parse_title_fields  # noqa: E402
+from modules.lab_copy import LabCopyModule  # noqa: E402
 from modules.lipid_nhi_261 import LipidNhi261Module, classify_drug, classify_lipid_track  # noqa: E402
 from modules.sglt2i_nhi import Sglt2iNhiModule  # noqa: E402
 
@@ -295,6 +296,76 @@ class TestClinicalRulesAndClassifier(unittest.TestCase):
         # Split tokens "100" + "1234"
         c3, _ = _extract_candidate_ids([("1001234", [("100", (20, 100)), ("1234", (90, 100))])], 1920, 1080, scale=2.0)
         self.assertIn("1001234", c3)
+
+    def test_lab_copy_module_and_js_formatter(self):
+        mod = LabCopyModule()
+        ctx = {
+            "labs": [
+                {"HDATE": "1151214", "HPANNL": "__", "HDSCP": "BT", "HVAL": "36.5", "HRESULT": ""},
+                {"HDATE": "1151214", "HPANNL": "__", "HDSCP": "BP", "HVAL": "120/76", "HRESULT": ""},
+                {"HDATE": "1151214", "HPANNL": "Z01401", "HDSCP": "Glucose_AC", "HVAL": "112", "HRESULT": "偏高"},
+                {"HDATE": "1151214", "HPANNL": "Z01402", "HDSCP": "HbA1c", "HVAL": "6.5", "HRESULT": "偏高"},
+                {"HDATE": "1151214", "HPANNL": "Z01301", "HDSCP": "Cholesterol", "HVAL": "182", "HRESULT": "正常"},
+                {"HDATE": "1151214", "HPANNL": "Z01302", "HDSCP": "Triglyceride", "HVAL": "156", "HRESULT": "偏高"},
+                {"HDATE": "1151214", "HPANNL": "Z01304", "HDSCP": "LDL-Cholesterol", "HVAL": "106", "HRESULT": "正常"},
+                {"HDATE": "1151214", "HPANNL": "Z01B01", "HDSCP": "WBC", "HVAL": "6.8", "HRESULT": "正常"},
+                {"HDATE": "1151214", "HPANNL": "Z01U18", "HDSCP": "WBC", "HVAL": "2-4", "HRESULT": "異常"},
+                {"HDATE": "1151214", "HPANNL": "Z01U06", "HDSCP": "Glucose", "HVAL": "-", "HRESULT": "正常"},
+                {"HDATE": "1150915", "HPANNL": "Z01301", "HDSCP": "Cholesterol", "HVAL": "198", "HRESULT": "正常"},
+                {"HDATE": "1150915", "HPANNL": "Z01302", "HDSCP": "Triglyceride", "HVAL": "185", "HRESULT": "偏高"},
+                {"HDATE": "1150915", "HPANNL": "Z01303", "HDSCP": "HDL-Cholesterol", "HVAL": "41", "HRESULT": "偏低"},
+                {"HDATE": "1150915", "HPANNL": "Z01304", "HDSCP": "LDL-Cholesterol", "HVAL": "120", "HRESULT": "正常"},
+                {"HDATE": "1150801", "HPANNL": "Z01420", "HDSCP": "TSH", "HVAL": "1.8", "HRESULT": "正常"},
+            ],
+        }
+        res = mod.evaluate(ctx)
+        dates = res["dates"]
+        self.assertEqual([d["hdate"] for d in dates], ["1151214", "1150915", "1150801"])
+
+        d0_items = {it["key"]: it for it in dates[0]["items"]}
+        self.assertNotIn("BT", d0_items)
+        self.assertNotIn("BP", d0_items)
+        self.assertEqual(d0_items["AC"]["flag"], "H")
+        self.assertEqual(d0_items["WBC"]["short"], "WBC")
+        self.assertEqual(d0_items["U_WBC"]["short"], "U-WBC")
+        self.assertEqual(d0_items["U_WBC"]["flag"], "A")
+        self.assertEqual(d0_items["U_GLU"]["short"], "U-Glu")
+
+        node = shutil.which("node")
+        if not node:
+            return
+        js_path = (BASE_DIR / "ui" / "lab_formatter.js").as_posix()
+        dates_json = json.dumps(dates, ensure_ascii=False)
+        script = f"""
+        const assert = require('assert');
+        const L = require('{js_path}');
+        const dates = {dates_json};
+        // Single date shorthand with arrows and omitted missing HDL
+        const quick = L.formatQuickPillCopy(dates);
+        assert.strictEqual(quick, '1151214 Lab: AC 112↑, A1c 6.5%↑, TC 182, TG 156↑, LDL 106');
+        // All items including urine disambiguation & WBC flag
+        const all0 = L.formatSingleDate(dates[0], null, {{ showArrows: true }});
+        assert.ok(all0.includes('WBC 6.8'));
+        assert.ok(all0.includes('U-WBC 2-4*'));
+        // Trend table skips TSH-only date 1150801 and uses '-' for missing HDL on 1151214
+        const tbl = L.formatTrendTable(dates, ['TC', 'TG', 'HDL', 'LDL'], 3);
+        const lines = tbl.split('\\n');
+        assert.strictEqual(lines.length, 3);
+        assert.ok(lines[0].trim().startsWith('TC'));
+        assert.ok(lines[1].startsWith('1151214'));
+        assert.ok(lines[1].includes(' - '));
+        assert.ok(!lines[1].includes('↑'));
+        assert.ok(lines[2].startsWith('1150915'));
+        // Verify equal column alignment across header & rows
+        assert.strictEqual(lines[0].length, lines[1].length);
+        assert.strictEqual(lines[1].length, lines[2].length);
+        // Latest date with only TSH/non-chronic falls back on quick copy
+        const tshOnly = L.formatQuickPillCopy([dates[2]]);
+        assert.strictEqual(tshOnly, '1150801 Lab: TSH 1.8');
+        console.log('LAB_COPY_JS_OK');
+        """
+        proc = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+        self.assertIn("LAB_COPY_JS_OK", proc.stdout)
 
 
 class TestReadOnlyClinicIntegration(unittest.TestCase):

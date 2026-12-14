@@ -52,7 +52,12 @@ def build_patient_context(store: DbfStore, cid: str, title_gender: str | None = 
 
     k7 = demo["k7"]
     with ThreadPoolExecutor(max_workers=4) as pool:
-        f_labs = pool.submit(store.scan_by_kcstmr, "CO18H.DBF", k7, ["HDATE", "HDSCP", "HVAL"])
+        f_labs = pool.submit(
+            store.scan_by_kcstmr,
+            "CO18H.DBF",
+            k7,
+            ["HDATE", "HPANNL", "HDSCP", "HVAL", "HRESULT"],
+        )
         f_dx_m = pool.submit(
             store.scan_by_kcstmr,
             "CO03M.DBF",

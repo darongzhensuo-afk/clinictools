@@ -3,7 +3,7 @@
 
   const state = {
     isConfirmed: false,
-    isCollapsed: false,
+    isCollapsed: true,
     activeTab: 'lipid_nhi_261',
     userToggledCollapseForPatient: false,
     sessionToken: null,
@@ -28,14 +28,34 @@
       manualLabs: { egfr: null, uacr: null, lvef: null },
       lastEval: null,
     },
+    labCopy: {
+      dates: [],
+      availableItems: [],
+      mode: 'single',
+      selectedDateIdx: 0,
+      selectedKeys: new Set(),
+      trendPreset: 'lipid',
+      trendMaxRows: 3,
+      customTrendKeys: new Set(['TC', 'TG', 'HDL', 'LDL']),
+    },
   };
 
   const els = {
     pillView: document.getElementById('pill-view'),
+    pillDrag: document.getElementById('pill-drag'),
+    pillResizeLeft: document.getElementById('pill-resize-left'),
+    pillResizeRight: document.getElementById('pill-resize-right'),
     pillDot: document.getElementById('pill-dot'),
+    pillMarquee: document.getElementById('pill-marquee'),
+    pillMarqueeTrack: document.getElementById('pill-marquee-track'),
     pillText: document.getElementById('pill-text'),
+    pillTextClone: document.getElementById('pill-text-clone'),
+    pillCopyBtn: document.getElementById('pill-copy-btn'),
+    pillTrayBtn: document.getElementById('pill-tray-btn'),
     pillExpandBtn: document.getElementById('pill-expand-btn'),
     cardView: document.getElementById('card-view'),
+    cardDrag: document.getElementById('card-drag'),
+    cardTrayBtn: document.getElementById('card-tray-btn'),
     collapseBtn: document.getElementById('collapse-btn'),
     closeBtn: document.getElementById('close-btn'),
     syncBadge: document.getElementById('sync-badge'),
@@ -82,8 +102,20 @@
     riskAlerts: document.getElementById('risk-alerts'),
     tabDotLipid: document.getElementById('tab-dot-lipid'),
     tabDotSglt2i: document.getElementById('tab-dot-sglt2i'),
+    tabDotLab: document.getElementById('tab-dot-lab'),
     panelLipid: document.getElementById('panel-lipid'),
     panelSglt2i: document.getElementById('panel-sglt2i'),
+    panelLab: document.getElementById('panel-lab'),
+    labPtDemo: document.getElementById('lab-pt-demo'),
+    labEmptyMsg: document.getElementById('lab-empty-msg'),
+    labSingleBox: document.getElementById('lab-single-box'),
+    labTrendBox: document.getElementById('lab-trend-box'),
+    labPreviewBox: document.getElementById('lab-preview-box'),
+    labDateSelect: document.getElementById('lab-date-select'),
+    labItemGrid: document.getElementById('lab-item-grid'),
+    labCustomGrid: document.getElementById('lab-custom-grid'),
+    labPreview: document.getElementById('lab-preview'),
+    labCopyBtn: document.getElementById('lab-copy-btn'),
     s2PtDemo: document.getElementById('s2-pt-demo'),
     s2OverallBadge: document.getElementById('s2-overall-badge'),
     s2RxBadge: document.getElementById('s2-rx-badge'),
@@ -124,6 +156,48 @@
     return Promise.resolve(null);
   }
 
+  let marqueeRafId = 0;
+
+  function updatePillMarquee() {
+    if (!els.pillMarquee || els.pillView.hidden) return;
+    const boxW = els.pillMarquee.clientWidth;
+    if (boxW <= 0) return;
+
+    const wasOverflowing = els.pillMarquee.classList.contains('is-overflowing');
+    const padRight = wasOverflowing ? parseFloat(getComputedStyle(els.pillText).paddingRight) || 0 : 0;
+    const textW = Math.max(0, Math.ceil(els.pillText.getBoundingClientRect().width - padRight));
+
+    if (textW > boxW + 1) {
+      const text = els.pillText.textContent || '';
+      if (els.pillTextClone.textContent !== text) {
+        els.pillTextClone.textContent = text;
+      }
+      const gap = 28;
+      const dist = textW + gap;
+      const dur = Math.max(4.5, dist / 36);
+      els.pillMarqueeTrack.style.setProperty('--marquee-dist', `-${dist}px`);
+      els.pillMarqueeTrack.style.setProperty('--marquee-dur', `${dur.toFixed(2)}s`);
+      els.pillMarquee.classList.add('is-overflowing');
+    } else {
+      els.pillMarquee.classList.remove('is-overflowing');
+      if (els.pillTextClone.textContent) {
+        els.pillTextClone.textContent = '';
+      }
+      els.pillMarqueeTrack.style.removeProperty('--marquee-dist');
+      els.pillMarqueeTrack.style.removeProperty('--marquee-dur');
+    }
+  }
+
+  function scheduleMarqueeUpdate() {
+    if (marqueeRafId) cancelAnimationFrame(marqueeRafId);
+    marqueeRafId = requestAnimationFrame(() => {
+      marqueeRafId = 0;
+      updatePillMarquee();
+    });
+  }
+
+  window.updatePillMarquee = updatePillMarquee;
+
   function setCollapsed(collapsed, fromUser) {
     state.isCollapsed = Boolean(collapsed);
     if (fromUser && state.isConfirmed) {
@@ -132,7 +206,21 @@
     els.pillView.hidden = !state.isCollapsed;
     els.cardView.hidden = state.isCollapsed;
     callApi('set_collapsed', state.isCollapsed);
+    if (state.isCollapsed) {
+      scheduleMarqueeUpdate();
+      setTimeout(updatePillMarquee, 120);
+    }
   }
+
+  window.onSyncCollapsedState = function (collapsed) {
+    state.isCollapsed = Boolean(collapsed);
+    els.pillView.hidden = !state.isCollapsed;
+    els.cardView.hidden = state.isCollapsed;
+    if (state.isCollapsed) {
+      scheduleMarqueeUpdate();
+      setTimeout(updatePillMarquee, 120);
+    }
+  };
 
   function clearExternalInputs() {
     els.extTc.value = '';
@@ -331,16 +419,57 @@
     updatePillSummary();
   }
 
+  let pillToastTimer = null;
+  let pillToastActive = false;
+
+  function flashPillToast(msg) {
+    if (pillToastTimer) clearTimeout(pillToastTimer);
+    pillToastActive = true;
+    els.pillText.textContent = msg;
+    if (els.pillCopyBtn) els.pillCopyBtn.classList.add('copied');
+    scheduleMarqueeUpdate();
+    pillToastTimer = setTimeout(() => {
+      pillToastTimer = null;
+      pillToastActive = false;
+      if (els.pillCopyBtn) els.pillCopyBtn.classList.remove('copied');
+      updatePillSummary();
+    }, 1300);
+  }
+
+  async function writeClipboard(text) {
+    if (!text) return false;
+    try {
+      const ok = await callApi('copy_text', text);
+      if (ok) return true;
+    } catch (_) {
+      // ignore and fall back
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+    return false;
+  }
+
   function updatePillSummary() {
+    if (pillToastActive) return;
     if (!state.isConfirmed) {
       els.pillText.textContent = '候診待機';
       els.pillDot.className = 'pill-dot idle';
+      callApi('update_tray_tooltip', '候診待機');
+      scheduleMarqueeUpdate();
       return;
     }
     if (state.activeTab === 'sglt2i_nhi' && state.sglt2.lastEval) {
       const s2 = state.sglt2.lastEval;
       els.pillText.textContent = s2.pillSummary;
       els.pillDot.className = 'pill-dot ' + (s2.overallEligible ? 'eligible' : 'not-eligible');
+      callApi('update_tray_tooltip', s2.pillSummary);
+      scheduleMarqueeUpdate();
       return;
     }
     if (state.lastLipidEval) {
@@ -363,6 +492,8 @@
       }
       els.pillText.textContent = pillMsg;
       els.pillDot.className = 'pill-dot ' + dotCls;
+      callApi('update_tray_tooltip', pillMsg);
+      scheduleMarqueeUpdate();
     }
   }
 
@@ -511,6 +642,124 @@
     updatePillSummary();
   }
 
+  function refreshLabPreview() {
+    if (!window.LabFormatter) return;
+    const lc = state.labCopy;
+    if (!lc.dates.length) {
+      els.labPreview.value = '';
+      return;
+    }
+    if (lc.mode === 'single') {
+      const entry = lc.dates[lc.selectedDateIdx] || lc.dates[0];
+      els.labPreview.value = window.LabFormatter.formatSingleDate(entry, lc.selectedKeys, { showArrows: true });
+    } else {
+      const preset = window.LabFormatter.TREND_PRESETS[lc.trendPreset];
+      const keys = lc.trendPreset === 'custom'
+        ? lc.availableItems.map(it => it.key).filter(k => lc.customTrendKeys.has(k))
+        : (preset ? preset.keys : []);
+      els.labPreview.value = window.LabFormatter.formatTrendTable(
+        lc.dates,
+        keys,
+        lc.trendMaxRows > 0 ? lc.trendMaxRows : null
+      );
+    }
+  }
+
+  function renderLabSingleGrid() {
+    const lc = state.labCopy;
+    const entry = lc.dates[lc.selectedDateIdx];
+    els.labItemGrid.replaceChildren();
+    if (!entry) return;
+    entry.items.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const selected = lc.selectedKeys.has(item.key);
+      btn.className = 'lab-item-chip' + (selected ? ' selected' : '') + (item.flag ? ' flag-' + item.flag : '');
+      const arrow = window.LabFormatter ? window.LabFormatter.flagArrow(item.flag) : '';
+      const valSpan = document.createElement('span');
+      valSpan.textContent = `${item.short} ${item.val}${item.unit_suffix || ''}`;
+      btn.appendChild(valSpan);
+      if (arrow) {
+        const abn = document.createElement('span');
+        abn.className = 'abn-tag';
+        abn.textContent = arrow;
+        btn.appendChild(abn);
+      }
+      btn.addEventListener('click', () => {
+        if (lc.selectedKeys.has(item.key)) {
+          lc.selectedKeys.delete(item.key);
+        } else {
+          lc.selectedKeys.add(item.key);
+        }
+        renderLabSingleGrid();
+        refreshLabPreview();
+      });
+      els.labItemGrid.appendChild(btn);
+    });
+  }
+
+  function renderLabCustomTrendGrid() {
+    const lc = state.labCopy;
+    els.labCustomGrid.replaceChildren();
+    if (lc.trendPreset !== 'custom') {
+      els.labCustomGrid.hidden = true;
+      return;
+    }
+    els.labCustomGrid.hidden = false;
+    lc.availableItems.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lab-item-chip' + (lc.customTrendKeys.has(item.key) ? ' selected' : '');
+      btn.textContent = item.short;
+      btn.addEventListener('click', () => {
+        if (lc.customTrendKeys.has(item.key)) {
+          lc.customTrendKeys.delete(item.key);
+        } else {
+          lc.customTrendKeys.add(item.key);
+        }
+        renderLabCustomTrendGrid();
+        refreshLabPreview();
+      });
+      els.labCustomGrid.appendChild(btn);
+    });
+  }
+
+  function renderLabCopyPanel() {
+    const lc = state.labCopy;
+    const hasDates = lc.dates.length > 0;
+    els.labEmptyMsg.hidden = hasDates;
+    els.labSingleBox.hidden = !hasDates || lc.mode !== 'single';
+    els.labTrendBox.hidden = !hasDates || lc.mode !== 'trend';
+    els.labPreviewBox.hidden = !hasDates;
+
+    document.querySelectorAll('[data-lab-mode]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.labMode === lc.mode);
+    });
+    document.querySelectorAll('[data-trend-preset]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.trendPreset === lc.trendPreset);
+    });
+    document.querySelectorAll('[data-trend-rows]').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.trendRows) === lc.trendMaxRows);
+    });
+
+    els.labDateSelect.replaceChildren();
+    lc.dates.forEach((d, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      opt.textContent = `${d.display_date} (${d.items.length}項${d.has_abnormal ? '・有異常' : ''})`;
+      els.labDateSelect.appendChild(opt);
+    });
+    if (hasDates) {
+      lc.selectedDateIdx = Math.min(lc.selectedDateIdx, lc.dates.length - 1);
+      els.labDateSelect.value = String(lc.selectedDateIdx);
+      renderLabSingleGrid();
+      renderLabCustomTrendGrid();
+      refreshLabPreview();
+    } else {
+      els.labPreview.value = '';
+    }
+  }
+
   function renderIdleState(reasonText) {
     state.isConfirmed = false;
     state.sessionToken = null;
@@ -533,6 +782,11 @@
     els.s2Egfr.value = '';
     els.s2Uacr.value = '';
     els.s2Lvef.value = '';
+    state.labCopy.dates = [];
+    state.labCopy.availableItems = [];
+    state.labCopy.selectedDateIdx = 0;
+    state.labCopy.selectedKeys = new Set();
+    els.labPreview.value = '';
     clearExternalInputs();
 
     els.syncBadge.textContent = '待機中';
@@ -542,8 +796,17 @@
     els.activeView.hidden = true;
     els.tabDotLipid.className = 'tab-dot idle';
     els.tabDotSglt2i.className = 'tab-dot idle';
+    if (els.tabDotLab) els.tabDotLab.className = 'tab-dot idle';
     els.pillDot.className = 'pill-dot idle';
+    if (pillToastTimer) {
+      clearTimeout(pillToastTimer);
+      pillToastTimer = null;
+      pillToastActive = false;
+      if (els.pillCopyBtn) els.pillCopyBtn.classList.remove('copied');
+    }
     els.pillText.textContent = '候診待機';
+    callApi('update_tray_tooltip', '候診待機');
+    scheduleMarqueeUpdate();
 
     // Auto-collapse on waiting list / closed chart
     if (!state.isCollapsed) {
@@ -560,6 +823,7 @@
     const isNewPatient = payload.session_token !== state.sessionToken;
     const mod = (payload.modules && payload.modules.lipid_nhi_261) || {};
     const modS2 = (payload.modules && payload.modules.sglt2i_nhi) || {};
+    const modLab = (payload.modules && payload.modules.lab_copy) || {};
 
     state.isConfirmed = true;
     state.sessionToken = payload.session_token;
@@ -577,9 +841,24 @@
     state.sglt2.hfHint = modS2.hf_hint || null;
     state.sglt2.exclusions = modS2.exclusions || { t1dm: false, ckd_exclusions: [] };
 
+    state.labCopy.dates = modLab.dates || [];
+    state.labCopy.availableItems = modLab.available_items || [];
+
     if (isNewPatient) {
+      if (pillToastTimer) {
+        clearTimeout(pillToastTimer);
+        pillToastTimer = null;
+        pillToastActive = false;
+        if (els.pillCopyBtn) els.pillCopyBtn.classList.remove('copied');
+      }
       state.selectedIndex = 0;
       state.userToggledCollapseForPatient = false;
+      state.labCopy.selectedDateIdx = 0;
+      state.labCopy.selectedKeys = new Set(
+        window.LabFormatter && state.labCopy.dates.length
+          ? window.LabFormatter.getDefaultSingleKeys(state.labCopy.dates[0])
+          : []
+      );
       clearExternalInputs();
       state.manualRisks = {};
       for (const [k, info] of Object.entries(state.autoRisks)) {
@@ -592,10 +871,6 @@
       els.s2Egfr.value = state.sglt2.labs.egfr !== null && state.sglt2.labs.egfr !== undefined ? String(state.sglt2.labs.egfr) : '';
       els.s2Uacr.value = state.sglt2.labs.uacr !== null && state.sglt2.labs.uacr !== undefined ? String(state.sglt2.labs.uacr) : '';
       els.s2Lvef.value = '';
-      // Auto-expand when switching to a confirmed patient
-      if (state.isCollapsed) {
-        setCollapsed(false, false);
-      }
     }
 
     els.syncBadge.textContent = '同步中';
@@ -671,6 +946,13 @@
     }
     syncSglt2CheckboxesFromState();
     recalculateSglt2AndRender();
+
+    // Update Lab Copy panel & dot
+    els.labPtDemo.textContent = `${state.demographics.gender_label}・${ageTxt}`;
+    if (els.tabDotLab) {
+      els.tabDotLab.className = 'tab-dot ' + (state.labCopy.dates.length ? 'eligible' : 'idle');
+    }
+    renderLabCopyPanel();
   };
 
   // Tab switching
@@ -681,17 +963,131 @@
       document.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === target));
       els.panelLipid.hidden = target !== 'lipid_nhi_261';
       els.panelSglt2i.hidden = target !== 'sglt2i_nhi';
+      if (els.panelLab) els.panelLab.hidden = target !== 'lab_copy';
       updatePillSummary();
     });
   });
 
   // Wire UI interactions (protect action buttons from drag capture)
-  [els.collapseBtn, els.pillExpandBtn, els.closeBtn].forEach(btn => {
+  [els.pillCopyBtn, els.pillTrayBtn, els.pillExpandBtn, els.cardTrayBtn, els.collapseBtn, els.closeBtn].forEach(btn => {
+    if (!btn) return;
     btn.addEventListener('mousedown', ev => ev.stopPropagation());
   });
+  [els.pillDrag, els.cardDrag].forEach(el => {
+    if (!el) return;
+    el.addEventListener('mousedown', ev => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      callApi('begin_drag');
+    });
+  });
+  if (els.pillResizeLeft) {
+    els.pillResizeLeft.addEventListener('mousedown', ev => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      callApi('begin_resize', 'left');
+    });
+  }
+  if (els.pillResizeRight) {
+    els.pillResizeRight.addEventListener('mousedown', ev => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      callApi('begin_resize', 'right');
+    });
+  }
+  if (typeof ResizeObserver !== 'undefined' && els.pillMarquee) {
+    new ResizeObserver(() => scheduleMarqueeUpdate()).observe(els.pillMarquee);
+  }
+  window.addEventListener('resize', scheduleMarqueeUpdate);
+
   els.collapseBtn.addEventListener('click', () => setCollapsed(true, true));
   els.pillExpandBtn.addEventListener('click', () => setCollapsed(false, true));
+  if (els.pillTrayBtn) els.pillTrayBtn.addEventListener('click', () => callApi('minimize_to_tray'));
+  if (els.cardTrayBtn) els.cardTrayBtn.addEventListener('click', () => callApi('minimize_to_tray'));
   els.closeBtn.addEventListener('click', () => callApi('close_app'));
+
+  if (els.pillCopyBtn) {
+    els.pillCopyBtn.addEventListener('click', async () => {
+      if (!state.isConfirmed) {
+        flashPillToast('候診中無病歷');
+        return;
+      }
+      const txt = window.LabFormatter ? window.LabFormatter.formatQuickPillCopy(state.labCopy.dates) : '';
+      if (!txt) {
+        flashPillToast('無檢驗資料');
+        return;
+      }
+      const ok = await writeClipboard(txt);
+      flashPillToast(ok ? '已複製最新檢驗 ✓' : '複製失敗');
+    });
+  }
+
+  document.querySelectorAll('[data-lab-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.labCopy.mode = btn.dataset.labMode;
+      renderLabCopyPanel();
+    });
+  });
+
+  els.labDateSelect.addEventListener('change', () => {
+    state.labCopy.selectedDateIdx = Number(els.labDateSelect.value) || 0;
+    const entry = state.labCopy.dates[state.labCopy.selectedDateIdx];
+    state.labCopy.selectedKeys = new Set(
+      window.LabFormatter && entry ? window.LabFormatter.getDefaultSingleKeys(entry) : []
+    );
+    renderLabSingleGrid();
+    refreshLabPreview();
+  });
+
+  document.querySelectorAll('[data-lab-filter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const entry = state.labCopy.dates[state.labCopy.selectedDateIdx];
+      if (!entry) return;
+      const mode = btn.dataset.labFilter;
+      if (mode === 'chronic') {
+        state.labCopy.selectedKeys = new Set(
+          window.LabFormatter ? window.LabFormatter.getDefaultSingleKeys(entry) : []
+        );
+      } else if (mode === 'all') {
+        state.labCopy.selectedKeys = new Set(entry.items.map(it => it.key));
+      } else if (mode === 'abnormal') {
+        state.labCopy.selectedKeys = new Set(entry.items.filter(it => Boolean(it.flag)).map(it => it.key));
+      } else if (mode === 'clear') {
+        state.labCopy.selectedKeys = new Set();
+      }
+      renderLabSingleGrid();
+      refreshLabPreview();
+    });
+  });
+
+  document.querySelectorAll('[data-trend-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.labCopy.trendPreset = btn.dataset.trendPreset;
+      renderLabCopyPanel();
+    });
+  });
+
+  document.querySelectorAll('[data-trend-rows]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.labCopy.trendMaxRows = Number(btn.dataset.trendRows);
+      renderLabCopyPanel();
+    });
+  });
+
+  els.labCopyBtn.addEventListener('click', async () => {
+    const txt = els.labPreview.value.trim();
+    if (!txt) return;
+    const ok = await writeClipboard(txt);
+    const orig = '複製到剪貼簿';
+    els.labCopyBtn.textContent = ok ? '已複製 ✓' : '複製失敗';
+    els.labCopyBtn.classList.toggle('copied', ok);
+    setTimeout(() => {
+      els.labCopyBtn.textContent = orig;
+      els.labCopyBtn.classList.remove('copied');
+    }, 1400);
+  });
 
   document.querySelectorAll('input[data-risk]').forEach(cb => {
     cb.addEventListener('change', () => {
@@ -739,6 +1135,7 @@
   window.addEventListener('pywebviewready', () => {
     callApi('get_initial_state').then(initial => {
       if (initial) window.onClinicStateUpdate(initial);
+      scheduleMarqueeUpdate();
     });
   });
 })();
