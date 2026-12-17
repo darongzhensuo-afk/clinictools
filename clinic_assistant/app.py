@@ -1,4 +1,5 @@
 import argparse
+import ctypes
 import hashlib
 import hmac
 import json
@@ -21,7 +22,8 @@ if str(BASE_DIR) not in sys.path:
 
 from core.config import POLL_INTERVAL_SEC, UI_DIR, resolve_visw_dir  # noqa: E402
 from core.dbf_store import DbfStore  # noqa: E402
-from core.patient_context import build_patient_context  # noqa: E402
+from core.patient_context import build_patient_context, empty_three_highs  # noqa: E402
+from core.toast_bubble import ToastBubbleManager  # noqa: E402
 from core.wht_tracker import WhtTracker, ensure_dpi_aware  # noqa: E402
 from modules import get_registered_modules  # noqa: E402
 
@@ -118,7 +120,7 @@ class JsApi:
         return self._ctrl.get_initial_state()
 
     def set_collapsed(self, collapsed: bool):
-        self._ctrl.set_collapsed(collapsed)
+        self._ctrl.set_collapsed(collapsed, from_user=True, sync_js=False)
 
     def toggle_collapse(self):
         self._ctrl.toggle_collapse()
@@ -131,6 +133,9 @@ class JsApi:
 
     def minimize_to_tray(self):
         self._ctrl.minimize_to_tray()
+
+    def show_context_menu(self):
+        self._ctrl.show_context_menu()
 
     def update_tray_tooltip(self, summary: str):
         self._ctrl.update_tray_tooltip(summary)
@@ -171,8 +176,20 @@ class ClinicAssistantController:
         self._notify_icon = None
         self._tray_menu = None
         self._tray_icon_obj = None
+        self._window_menu = None
+        self._window_menu_toggle_item = None
+        self._menu_font = None
         self._tray_lock = threading.Lock()
         self._tray_tooltip = "門診助手｜候診待機"
+        self._toast: ToastBubbleManager | None = None
+        self._cached_ctx_key = None
+        self._cached_base_payload: dict | None = None
+        self._last_toast_cid: str | None = None
+        self._last_toast_statin_sig: tuple = ()
+        self._auto_expand_origin: str | None = None
+        self._auto_expanded_token: str | None = None
+        self._user_dismissed_token: str | None = None
+        self._active_session_token: str | None = None
 
     def _session_token(self, cid: str) -> str:
         return hmac.new(self._session_secret, cid.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
@@ -193,6 +210,8 @@ class ClinicAssistantController:
         if poll["status"] != "confirmed":
             reason = poll.get("reason", "no_chart_window_visible")
             eval_key = ("no_chart", reason)
+            self._cached_ctx_key = None
+            self._cached_base_payload = None
             if eval_key == self._last_eval_key:
                 return False, self._current_payload
             self._last_eval_key = eval_key
@@ -207,32 +226,146 @@ class ClinicAssistantController:
 
         cid = poll["cid"]
         sigs = self._watched_dbf_sigs()
-        eval_key = ("confirmed", cid, sigs)
+        unsaved_statins = poll.get("unsaved_statins") or []
+        statin_sig = tuple((s.get("kdrug", ""), s.get("track", "")) for s in unsaved_statins)
+        current_three_highs = poll.get("current_three_highs") or empty_three_highs()
+        cur_3h_sig = tuple(current_three_highs.get("labels") or [])
+        eval_key = ("confirmed", cid, sigs, statin_sig, cur_3h_sig)
         if eval_key == self._last_eval_key:
             return False, self._current_payload
 
-        ctx = build_patient_context(self.store, cid, title_gender=poll.get("title_gender"))
-        if ctx is None:
-            return False, self._current_payload
-
-        mod_results = {}
-        for mod in self.registry["modules"]:
-            mod_results[mod.module_id] = mod.evaluate(ctx)
+        ctx_key = (cid, sigs, cur_3h_sig)
+        if ctx_key == self._cached_ctx_key and self._cached_base_payload is not None:
+            base_payload = self._cached_base_payload
+        else:
+            ctx = build_patient_context(
+                self.store,
+                cid,
+                title_gender=poll.get("title_gender"),
+                current_three_highs=current_three_highs,
+            )
+            if ctx is None:
+                return False, self._current_payload
+            mod_results = {}
+            for mod in self.registry["modules"]:
+                mod_results[mod.module_id] = mod.evaluate(ctx)
+            base_payload = {
+                "status": "confirmed",
+                "session_token": self._session_token(cid),
+                "demographics": {
+                    "gender": ctx["demographics"]["gender"],
+                    "gender_label": ctx["demographics"]["gender_label"],
+                    "age": ctx["demographics"]["age"],
+                },
+                "three_highs": current_three_highs,
+                "current_three_highs": current_three_highs,
+                "historical_three_highs": ctx.get("historical_three_highs") or empty_three_highs(),
+                "modules": mod_results,
+            }
+            self._cached_ctx_key = ctx_key
+            self._cached_base_payload = base_payload
 
         payload = {
-            "status": "confirmed",
-            "session_token": self._session_token(cid),
-            "demographics": {
-                "gender": ctx["demographics"]["gender"],
-                "gender_label": ctx["demographics"]["gender_label"],
-                "age": ctx["demographics"]["age"],
-            },
-            "modules": mod_results,
+            **base_payload,
+            "unsaved_statins": unsaved_statins,
         }
         self._last_eval_key = eval_key
         with self._state_lock:
             self._current_payload = payload
         return True, payload
+
+    @staticmethod
+    def _build_new_patient_toast(payload: dict) -> tuple[str, str, str]:
+        cur_3h = payload.get("current_three_highs") or payload.get("three_highs") or {}
+        hist_3h = payload.get("historical_three_highs") or {}
+        cur_labels = cur_3h.get("labels") or []
+        hist_labels = hist_3h.get("labels") or []
+        if cur_3h.get("has_any") and cur_labels:
+            title = f"門診助手｜當次三高（{'/'.join(cur_labels)}）"
+        elif hist_3h.get("has_any") and hist_labels:
+            title = f"門診助手｜過往三高（{'/'.join(hist_labels)}）"
+        else:
+            title = "門診助手｜新患者用藥提示"
+
+        mods = payload.get("modules") or {}
+        lip_mod = mods.get("lipid_nhi_261") or {}
+        s2_mod = mods.get("sglt2i_nhi") or {}
+
+        rx = lip_mod.get("rx_info") or {}
+        lipids = lip_mod.get("lipids") or []
+        latest_lip = lipids[0] if lipids else {}
+        ldl_txt = f"LDL {latest_lip['ldl']}" if latest_lip.get("ldl") is not None else "無LDL"
+        drug_name = rx.get("statin_drug") or rx.get("last_drug")
+        track_lbl = rx.get("statin_track_label") or rx.get("last_track_label")
+        if drug_name:
+            lip_line = f"降血脂：{drug_name}" + (f" [{track_lbl}]" if track_lbl else "") + f"｜{ldl_txt}"
+        else:
+            lip_line = f"降血脂：無用藥紀錄｜{ldl_txt}"
+
+        s2_rx = (s2_mod.get("rx_info") or {}).get("sglt2_rx") or {}
+        s2_labs = s2_mod.get("labs") or {}
+        egfr_txt = f"eGFR {s2_labs['egfr']}" if s2_labs.get("egfr") is not None else ""
+        a1c_txt = f"A1c {s2_labs['hba1c']}%" if s2_labs.get("hba1c") is not None else ""
+        s2_meta = "・".join(x for x in (egfr_txt, a1c_txt) if x)
+        if s2_rx.get("last_drug"):
+            s2_line = f"SGLT2i：{s2_rx['last_drug']}（{s2_rx.get('status_label', '')}）" + (f"｜{s2_meta}" if s2_meta else "")
+        elif s2_meta:
+            s2_line = f"SGLT2i：無用藥｜{s2_meta}"
+        else:
+            s2_line = "SGLT2i：無用藥紀錄"
+
+        return title, f"{lip_line}\n{s2_line}", "teal"
+
+    @staticmethod
+    def _build_unsaved_statin_toast(payload: dict) -> tuple[str, str, str]:
+        unsaved = payload.get("unsaved_statins") or []
+        primary = unsaved[0]
+        track_lbl = primary.get("track_label", "")
+        short_track = primary.get("short_track", "")
+        title = f"開立中 Statin →【{track_lbl}】"
+
+        dno_txt = f" [{primary['dno']}]" if primary.get("dno") else ""
+        extra_cnt = f" 等共{len(unsaved)}項" if len(unsaved) > 1 else ""
+        line1 = f"{primary.get('name', primary.get('kdrug', ''))}{dno_txt}{extra_cnt}"
+
+        mods = payload.get("modules") or {}
+        lip_mod = mods.get("lipid_nhi_261") or {}
+        lipids = lip_mod.get("lipids") or []
+        latest_lip = lipids[0] if lipids else {}
+        if latest_lip.get("ldl") is not None:
+            line2 = f"最新 LDL {latest_lip['ldl']}（{latest_lip.get('display_date', '')}）｜請核對{short_track}標準"
+        elif latest_lip.get("tc") is not None:
+            line2 = f"最新 TC {latest_lip['tc']}（{latest_lip.get('display_date', '')}）｜請核對{short_track}標準"
+        else:
+            line2 = f"本院無歷史血脂｜請核對{short_track}給付標準"
+
+        accent = "amber" if any(s.get("track") in ("table2", "ezetimibe_3m", "combo_3m") for s in unsaved) else "teal"
+        return title, f"{line1}\n{line2}", accent
+
+    def _handle_notifications(self, payload: dict):
+        if self._toast is None:
+            return
+        if payload.get("status") != "confirmed":
+            self._last_toast_cid = None
+            self._last_toast_statin_sig = ()
+            self._toast.hide(immediate=False)
+            return
+
+        cid = payload.get("session_token")
+        is_new = cid != self._last_toast_cid
+        unsaved = payload.get("unsaved_statins") or []
+        statin_sig = tuple((s.get("kdrug", ""), s.get("track", "")) for s in unsaved)
+        bottom_offset = (get_taskbar_height() + 14) if (not self._in_tray and self._is_collapsed) else 14
+
+        if unsaved and (is_new or statin_sig != self._last_toast_statin_sig):
+            title, body, accent = self._build_unsaved_statin_toast(payload)
+            self._toast.show(title, body, duration_ms=5000, accent=accent, bottom_offset=bottom_offset)
+        elif is_new and self._in_tray:
+            title, body, accent = self._build_new_patient_toast(payload)
+            self._toast.show(title, body, duration_ms=5000, accent=accent, bottom_offset=14)
+
+        self._last_toast_cid = cid
+        self._last_toast_statin_sig = statin_sig
 
     def push_to_ui(self, payload: dict):
         if self.window is None or not self._loaded_event.is_set() or self._stop_event.is_set():
@@ -257,6 +390,8 @@ class ClinicAssistantController:
                 changed, payload = self.evaluate_once()
                 if changed:
                     self.push_to_ui(payload)
+                    self._sync_auto_window_state(payload)
+                    self._handle_notifications(payload)
             except Exception:
                 pass
             if self._stop_event.wait(POLL_INTERVAL_SEC):
@@ -428,7 +563,7 @@ class ClinicAssistantController:
                 clr.AddReference("System.Windows.Forms")
                 clr.AddReference("System.Drawing")
                 import System.Windows.Forms as WinForms
-                from System.Drawing import Icon as DrawingIcon
+                from System.Drawing import Font as DrawingFont, Icon as DrawingIcon
 
                 form = self._get_winforms_form()
                 if form is None or getattr(form, "IsDisposed", False):
@@ -444,7 +579,11 @@ class ClinicAssistantController:
 
                 ni.Text = self._tray_tooltip
 
+                if self._menu_font is None:
+                    self._menu_font = DrawingFont("Microsoft JhengHei UI", 10.5)
+
                 menu = WinForms.ContextMenuStrip()
+                menu.Font = self._menu_font
                 item_pill = menu.Items.Add("顯示小卡")
                 item_pill.Click += lambda _s, _e: threading.Thread(
                     target=self.restore_from_tray, args=(True,), daemon=True
@@ -497,19 +636,80 @@ class ClinicAssistantController:
 
         self._run_on_ui(_apply, sync=False)
 
+    def show_context_menu(self) -> bool:
+        """Show a native WinForms right-click menu at cursor (never clipped by 48px pill bounds)."""
+        shown = [False]
+
+        def _show():
+            try:
+                import clr
+                clr.AddReference("System.Windows.Forms")
+                clr.AddReference("System.Drawing")
+                import System.Windows.Forms as WinForms
+                from System.Drawing import Font as DrawingFont
+
+                form = self._get_winforms_form()
+                if form is None or getattr(form, "IsDisposed", False):
+                    return
+
+                if self._menu_font is None:
+                    self._menu_font = DrawingFont("Microsoft JhengHei UI", 10.5)
+
+                if self._window_menu is None or getattr(self._window_menu, "IsDisposed", False):
+                    menu = WinForms.ContextMenuStrip()
+                    menu.Font = self._menu_font
+                    item_toggle = menu.Items.Add("展開完整卡片")
+                    item_toggle.Click += lambda _s, _e: threading.Thread(
+                        target=lambda: self.set_collapsed(not self._is_collapsed, from_user=True, sync_js=True),
+                        daemon=True,
+                    ).start()
+                    item_tray = menu.Items.Add("縮小至系統列")
+                    item_tray.Click += lambda _s, _e: threading.Thread(
+                        target=self.minimize_to_tray, kwargs={"from_user": True}, daemon=True
+                    ).start()
+                    menu.Items.Add(WinForms.ToolStripSeparator())
+                    item_exit = menu.Items.Add("結束程式")
+                    item_exit.Click += lambda _s, _e: threading.Thread(
+                        target=self.close_app, daemon=True
+                    ).start()
+                    self._window_menu = menu
+                    self._window_menu_toggle_item = item_toggle
+
+                if self._window_menu_toggle_item is not None:
+                    self._window_menu_toggle_item.Text = "展開完整卡片" if self._is_collapsed else "收折為小卡"
+
+                pt = form.PointToClient(WinForms.Cursor.Position)
+                self._window_menu.Show(form, pt)
+                shown[0] = bool(self._window_menu.Visible)
+            except Exception:
+                pass
+
+        self._run_on_ui(_show, sync=True)
+        return shown[0]
+
     def _dispose_tray(self):
+        if self._toast is not None:
+            try:
+                self._toast.dispose()
+            except Exception:
+                pass
         with self._tray_lock:
             ni = self._notify_icon
             menu = self._tray_menu
             icon_obj = self._tray_icon_obj
+            win_menu = self._window_menu
+            menu_font = self._menu_font
             self._notify_icon = None
             self._tray_menu = None
             self._tray_icon_obj = None
-        if ni is None and menu is None and icon_obj is None:
+            self._window_menu = None
+            self._window_menu_toggle_item = None
+            self._menu_font = None
+        if ni is None and menu is None and icon_obj is None and win_menu is None and menu_font is None:
             return
 
         def _cleanup():
-            for obj in (ni, menu, icon_obj):
+            for obj in (ni, menu, win_menu, icon_obj, menu_font):
                 if obj is None:
                     continue
                 try:
@@ -525,36 +725,44 @@ class ClinicAssistantController:
         if not self._run_on_ui(_cleanup, sync=True):
             _cleanup()
 
-    def minimize_to_tray(self):
-        if self.window is None:
-            return
+    def minimize_to_tray(self, from_user: bool = True):
+        if from_user:
+            self._auto_expand_origin = None
+            self._auto_expanded_token = None
+            if self._active_session_token:
+                self._user_dismissed_token = self._active_session_token
         with self._interact_lock:
             self._interact_token += 1
-        hwnd = self._get_hwnd()
-        if hwnd and win32gui.IsWindowVisible(hwnd):
+        if self.window is not None:
+            hwnd = self._get_hwnd()
+            if hwnd and win32gui.IsWindowVisible(hwnd):
+                try:
+                    l, t, _, _ = win32gui.GetWindowRect(hwnd)
+                    if self._is_collapsed:
+                        self._pill_pos = (l, t)
+                    else:
+                        self._card_pos = (l, t)
+                    self._save_ui_prefs()
+                except Exception:
+                    pass
+        self._in_tray = True
+        if self.window is not None:
             try:
-                l, t, _, _ = win32gui.GetWindowRect(hwnd)
-                if self._is_collapsed:
-                    self._pill_pos = (l, t)
-                else:
-                    self._card_pos = (l, t)
-                self._save_ui_prefs()
+                self.window.hide()
             except Exception:
                 pass
-        self._in_tray = True
-        try:
-            self.window.hide()
-        except Exception:
-            pass
 
-    def restore_from_tray(self, collapsed: bool = True):
-        if self.window is None:
-            return
+    def restore_from_tray(self, collapsed: bool = True, from_user: bool = True, no_activate: bool = True):
+        if from_user:
+            self._auto_expand_origin = None
+            self._auto_expanded_token = None
         with self._interact_lock:
             self._interact_token += 1
         collapsed = bool(collapsed)
         self._in_tray = False
         self._is_collapsed = collapsed
+        if self.window is None:
+            return
         x, y, w, h = self._compute_target_rect(collapsed)
         try:
             self.window.evaluate_js(
@@ -562,21 +770,50 @@ class ClinicAssistantController:
             )
         except Exception:
             pass
-        try:
-            self.window.show()
-        except Exception:
-            pass
-        self._set_window_rect(x, y, w, h)
+        hwnd = self._get_hwnd() if no_activate else None
+        if no_activate and hwnd:
+            def _show_no_activate():
+                try:
+                    ctypes.windll.user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
+                    win32gui.SetWindowPos(
+                        hwnd,
+                        win32con.HWND_TOPMOST,
+                        int(x),
+                        int(y),
+                        int(w),
+                        int(h),
+                        win32con.SWP_NOACTIVATE | win32con.SWP_SHOWWINDOW,
+                    )
+                except Exception:
+                    pass
+
+            if not self._run_on_ui(_show_no_activate, sync=True):
+                _show_no_activate()
+        else:
+            try:
+                self.window.show()
+            except Exception:
+                pass
+            self._set_window_rect(x, y, w, h)
         self._save_ui_prefs()
 
-    def set_collapsed(self, collapsed: bool):
+    def set_collapsed(self, collapsed: bool, from_user: bool = True, sync_js: bool = True):
         collapsed = bool(collapsed)
-        if self.window is None or collapsed == self._is_collapsed:
+        if from_user:
+            self._auto_expand_origin = None
+            self._auto_expanded_token = None
+            if collapsed and self._active_session_token:
+                self._user_dismissed_token = self._active_session_token
+        if collapsed == self._is_collapsed:
             return
         with self._interact_lock:
             self._interact_token += 1
 
         if self._in_tray:
+            self._is_collapsed = collapsed
+            return
+
+        if self.window is None:
             self._is_collapsed = collapsed
             return
 
@@ -592,9 +829,64 @@ class ClinicAssistantController:
                 pass
 
         self._is_collapsed = collapsed
+        if sync_js:
+            try:
+                self.window.evaluate_js(
+                    f"window.onSyncCollapsedState && window.onSyncCollapsedState({'true' if collapsed else 'false'});"
+                )
+            except Exception:
+                pass
         x, y, w, h = self._compute_target_rect(collapsed)
         self._set_window_rect(x, y, w, h)
         self._save_ui_prefs()
+
+    def _sync_auto_window_state(self, payload: dict):
+        """Single-authority auto-expand / auto-return state machine for current-visit 三高."""
+        if payload.get("status") != "confirmed":
+            self._active_session_token = None
+            self._user_dismissed_token = None
+            self._auto_expanded_token = None
+            origin = self._auto_expand_origin
+            self._auto_expand_origin = None
+            if origin == "tray":
+                self.minimize_to_tray(from_user=False)
+            elif not self._in_tray and not self._is_collapsed:
+                self.set_collapsed(True, from_user=False)
+            return
+
+        token = payload.get("session_token")
+        if token != self._active_session_token:
+            self._active_session_token = token
+            self._user_dismissed_token = None
+
+        cur_3h = payload.get("current_three_highs") or payload.get("three_highs") or {}
+        has_3h = bool(cur_3h.get("has_any"))
+
+        if has_3h:
+            if token != self._user_dismissed_token:
+                if self._in_tray:
+                    self._auto_expand_origin = "tray"
+                    self._auto_expanded_token = token
+                    if self._toast is not None:
+                        self._toast.hide(immediate=True)
+                    self.restore_from_tray(collapsed=False, from_user=False, no_activate=True)
+                elif self._is_collapsed:
+                    self._auto_expand_origin = "pill"
+                    self._auto_expanded_token = token
+                    self.set_collapsed(False, from_user=False)
+                elif self._auto_expand_origin in ("pill", "tray"):
+                    self._auto_expanded_token = token
+            return
+
+        # Never collapse mid-visit on the same patient; only auto-return when switching to another non-三高 patient
+        if self._auto_expand_origin is not None and token != self._auto_expanded_token:
+            origin = self._auto_expand_origin
+            self._auto_expand_origin = None
+            self._auto_expanded_token = None
+            if origin == "tray":
+                self.minimize_to_tray(from_user=False)
+            elif origin == "pill" and not self._in_tray and not self._is_collapsed:
+                self.set_collapsed(True, from_user=False)
 
     def set_pill_width(self, width: int):
         new_w = max(MIN_COLLAPSED_WIDTH, min(MAX_COLLAPSED_WIDTH, int(width)))
@@ -784,6 +1076,11 @@ class ClinicAssistantController:
         x, y, w, h = self._compute_target_rect(self._is_collapsed)
         self._set_window_rect(x, y, w, h)
         tray_ready = self._init_tray()
+        if self._toast is None:
+            self._toast = ToastBubbleManager(
+                self._run_on_ui,
+                on_click=lambda: self.restore_from_tray(collapsed=False),
+            )
         if self.smoke_test:
             def _verify_and_close():
                 time.sleep(0.5)
@@ -798,10 +1095,15 @@ class ClinicAssistantController:
                         "&& document.querySelectorAll('.pywebview-drag-region').length === 0 "
                         "&& document.getElementById('pill-resize-left') !== null "
                         "&& document.getElementById('pill-resize-right') !== null "
-                        "&& document.getElementById('pill-copy-btn') !== null "
-                        "&& document.getElementById('pill-tray-btn') !== null "
-                        "&& document.getElementById('card-tray-btn') !== null "
+                        "&& document.getElementById('pill-expand-btn') !== null "
+                        "&& document.getElementById('collapse-btn') !== null "
+                        "&& document.getElementById('pill-copy-btn') === null "
+                        "&& document.getElementById('pill-tray-btn') === null "
+                        "&& document.getElementById('card-tray-btn') === null "
+                        "&& document.getElementById('close-btn') === null "
                         "&& document.getElementById('panel-lab') !== null "
+                        "&& document.getElementById('three-highs-badge') !== null "
+                        "&& document.getElementById('unsaved-statin-banner') !== null "
                         "&& document.querySelector('.brand-title').textContent.trim() === '門診助手' "
                         "&& document.getElementById('pill-marquee') !== null)"
                     )
@@ -853,9 +1155,56 @@ class ClinicAssistantController:
                         rl, rt, rr, rb = win32gui.GetWindowRect(hwnd)
                         restored_visible = ((rr - rl) == DEFAULT_COLLAPSED_WIDTH and (rb - rt) == tb_h)
 
+                    # Verify tray -> non-focus-stealing auto-expand on current-visit 三高 -> auto-return to tray
+                    self.minimize_to_tray(from_user=True)
+                    time.sleep(0.2)
+                    fg_before = win32gui.GetForegroundWindow()
+                    self._sync_auto_window_state({
+                        "status": "confirmed",
+                        "session_token": "smoke-token-1",
+                        "current_three_highs": {"has_any": True, "htn": True, "dm": False, "hld": False, "labels": ["高血壓"]},
+                    })
+                    time.sleep(0.25)
+                    tray_auto_expanded_visible = False
+                    focus_not_stolen = False
+                    if hwnd and win32gui.IsWindowVisible(hwnd):
+                        el, et, er, eb = win32gui.GetWindowRect(hwnd)
+                        tray_auto_expanded_visible = ((er - el) == EXPANDED_SIZE[0] and (eb - et) == EXPANDED_SIZE[1])
+                        fg_after = win32gui.GetForegroundWindow()
+                        focus_not_stolen = (fg_after != hwnd) or (fg_before == hwnd)
+                    self._sync_auto_window_state({"status": "no_chart"})
+                    time.sleep(0.2)
+                    tray_auto_returned_hidden = bool(hwnd and not win32gui.IsWindowVisible(hwnd) and self._in_tray)
+                    self.restore_from_tray(collapsed=True, from_user=True, no_activate=True)
+                    time.sleep(0.2)
+
+                    # Verify native right-click context menu opens cleanly on 48px pill
+                    ctx_menu_ok = self.show_context_menu()
+                    if self._window_menu is not None:
+                        self._run_on_ui(lambda: self._window_menu.Close(), sync=True)
+
+                    # Verify translucent toast bubble fade-in + 5s config + fade-out
+                    self._toast.show(
+                        "門診助手｜測試泡泡",
+                        "開立中 Lipitor 20mg [表一・新制]",
+                        duration_ms=5000,
+                        accent="teal",
+                        bottom_offset=tb_h + 14,
+                    )
+                    time.sleep(0.38)
+                    toast_visible = self._toast.is_visible()
+                    toast_faded_in = self._toast.get_opacity() >= 0.65
+                    self._toast.hide(immediate=False)
+                    time.sleep(0.55)
+                    toast_hidden = not self._toast.is_visible()
+
                     print(json.dumps({
                         "smoke_test_ok": bool(ok),
                         "tray_ready": bool(tray_ready),
+                        "context_menu_ready": bool(ctx_menu_ok),
+                        "toast_visible": bool(toast_visible),
+                        "toast_faded_in": bool(toast_faded_in),
+                        "toast_hidden": bool(toast_hidden),
                         "taskbar_height": tb_h,
                         "collapsed_width": collapsed_w,
                         "collapsed_height": collapsed_h,
@@ -864,6 +1213,9 @@ class ClinicAssistantController:
                         "hidden_in_tray": hidden_in_tray,
                         "still_hidden_after_update": still_hidden_after_update,
                         "restored_visible": restored_visible,
+                        "tray_auto_expanded_visible": tray_auto_expanded_visible,
+                        "focus_not_stolen": focus_not_stolen,
+                        "tray_auto_returned_hidden": tray_auto_returned_hidden,
                     }, ensure_ascii=False))
                 except Exception as exc:
                     print(json.dumps({"smoke_test_ok": False, "error": repr(exc)}, ensure_ascii=False))

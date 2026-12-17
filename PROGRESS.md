@@ -16,7 +16,7 @@
 | **每日所需熱量 (TDEE)** | 2026/05/18 | 國健署 DRIs 第八版精確模式 (EER) 與臨床簡易模式 | `tools/hpa/calorie_calculator.html` |
 | **DVT 臨床評估與 Wells 指引** | 2026/06/06 | Modified Wells' Criteria (2003) 與年齡調整 D-dimer 排除標準 | `tools/cvd/dvt_calculator.html` |
 | **PRP 病歷自動生成系統** | 2026/06/19 | 再生醫學病歷標準化工具，支援超音波導引、注射部位、劑量選擇，一鍵生成英文 SOAP 病歷 | `tools/PRP record/PRP_Medical_Record_Generator.html` |
-| **門診助手（展望門診自動化）** | 2026/12/14 | 展望 WHT 三重核對跟診、唯讀 DBF 即時查詢、2.6.1 降血脂＋SGLT2i 三途徑＋檢驗複製（單日縮寫／趨勢表）、系統列常駐與可調寬跑馬燈小卡 | `clinic_assistant/app.py` |
+| **門診助手（展望門診自動化）** | 2026/12/17 | 展望 WHT 四層核對跟診、唯讀 DBF 即時查詢、當次三高自動展開／還原、未存檔 Statin 表一／表二即時提示與半透明訊息泡泡、2.6.1 降血脂＋SGLT2i 三途徑＋檢驗複製 | `clinic_assistant/app.py` |
 
 ## 🧠 醫學邏輯與健保規範摘要 (Medical Logic)
 ### 1. 理想體重與 BMI (國健署標準)
@@ -101,6 +101,24 @@
 
 
 ## 📜 開發歷史紀錄 (Development History)
+### 2026-12-17（門診助手：當次三高自動展開、未存檔 Statin 即時提示、半透明泡泡與簡潔右鍵選單 v2.7.3）
+
+- **半透明懸浮提示泡泡 (`core/toast_bubble.py`, `app.py`)：**
+  - 新增不搶焦點（`WS_EX_NOACTIVATE` + `SW_SHOWNOACTIVATE`）之圓角半透明訊息泡泡（`480×122`、72% 透明度、260ms 淡入／5 秒停留／420ms 淡出；滑鼠移入自動增亮至 92% 並暫停倒數，移開後保留 3 秒）。
+  - 縮至系統列切換新患者，或於展望處方格偵測到開立中（尚未存檔）之 Statin／Ezetimibe 時即時彈出提示（表一青綠、表二琥珀色）。
+- **開立中（未存檔）Statin 表一／表二即時辨識與全院藥品檔零誤判校正 (`core/wht_tracker.py`, `modules/lipid_nhi_261.py`, `ui/index.html`, `ui/style.css`, `ui/app.js`)：**
+  - 動態定位展望左下處方格（同時支援失焦橄欖綠與聚焦亮綠底色），僅於像素雜湊變更時觸發 2.5x WinRT OCR 並保留字詞邊界，於按下「存檔」前即時標示品項屬表一或表二。
+  - 補齊本院降血脂藥 `DDESC2` 顯示名稱對應規則，並於動態備援層排除「複方／原廠／膜衣錠」等通用中文詞與全院非降血脂藥重疊字詞及加入索引快取，經全院 `CO09D` 2,175 項藥品實測達 0 誤判。
+- **當次看診雙欄三高偵測與不搶焦點自動展開／自動還原 (`core/wht_tracker.py`, `core/patient_context.py`, `modules/lipid_nhi_261.py`, `modules/sglt2i_nhi.py`, `app.py`, `ui/app.js`)：**
+  - 掃描展望左半部雙欄當次診斷格（左欄第 1/3/5 診斷、右欄第 2/4/6 診斷上下拼接單次 OCR），支援聚焦 ICD-9/10 代碼與失焦中文病名，並補齊 `CO03M.LABNO` 主診斷欄位讀取與看診中 DM/HTN 風險即時同步。
+  - 僅於當次診斷出現三高（高血壓、糖尿病、高血脂）時，自收折小卡或系統列以不搶焦點方式自動展開完整卡片；切換至非三高患者或返回候診清單時自動歸位原待機模式（小卡或系統列），同次看診手動收折後不再重複彈出。
+- **給付資格與治療目標用語分流、趨勢表對齊與視窗按鈕極簡化 (`core/dbf_store.py`, `core/wht_tracker.py`, `app.py`, `ui/index.html`, `ui/style.css`, `ui/app.js`)：**
+  - 區分「符合給付／續用中」與「治療目標已達／未達」，並排除用藥前基準血脂之未達標警示，避免誤解為不符健保給付。
+  - 修正「檢驗複製」歷次趨勢表複製時首行標題前置對齊空白被裁切的問題。
+  - 精簡視窗按鈕僅保留展開 `▲`／收折 `▼`，將縮小至系統列與結束程式統一整合至原生 WinForms 右鍵選單。
+  - 擴充 `CO01M` 雙電話欄位（`MTELH`/`MTELO`）與四層嚴格病歷核對，解決點陣字部分姓名缺字與 `O/0` 黏連造成的漏抓。
+- **本機驗證：** `node -c` 語法通過、[test_pipeline.py](clinic_assistant/tests/test_pipeline.py) 14 項單元與全院藥品／實機資料庫整合測試全數通過、`app.py --smoke-test` 全項通過。
+
 ### 2026-12-14（門診助手介面優化、系統列常駐與檢驗複製模組上線 v2.7.2）
 
 - **Win32 原生拖曳、左右調寬與跑馬燈小卡 (`app.py`, `ui/index.html`, `ui/style.css`, `ui/app.js`, `.gitignore`)：**
@@ -276,4 +294,4 @@
 - [ ] 增加 **心房顫動 (Af)** 之 CHADS2/CHA2DS2-VASc 評分。
 
 ---
-*整理日期：2026/12/14 | 系統版本：2.7.2*
+*整理日期：2026/12/17 | 系統版本：2.7.3*

@@ -10,7 +10,7 @@
   <!-- Collapsed Pill Mode (slender, taskbar-height, horizontally resizable) -->
   <div id="pill-view" class="pill-view">
     <div id="pill-resize-left" class="pill-resize-handle left" title="拖曳調整小卡寬度"></div>
-    <div id="pill-drag" class="pill-drag" title="按住拖曳移動">
+    <div id="pill-drag" class="pill-drag" title="按住拖曳移動｜滑鼠右鍵可縮小至系統列或關閉程式">
       <span id="pill-dot" class="pill-dot idle"></span>
       <div id="pill-marquee" class="pill-marquee">
         <div id="pill-marquee-track" class="pill-marquee-track">
@@ -20,8 +20,6 @@
       </div>
     </div>
     <div class="pill-actions">
-      <button id="pill-copy-btn" class="icon-btn pill-btn pill-copy" title="一鍵複製最新重點檢驗" aria-label="複製最新重點檢驗">複</button>
-      <button id="pill-tray-btn" class="icon-btn pill-btn" title="縮小至系統列" aria-label="縮小至系統列">—</button>
       <button id="pill-expand-btn" class="icon-btn pill-btn" title="展開卡片" aria-label="展開">▲</button>
     </div>
     <div id="pill-resize-right" class="pill-resize-handle right" title="拖曳調整小卡寬度"></div>
@@ -30,14 +28,12 @@
   <!-- Expanded Floating Card -->
   <div id="card-view" class="card-view" hidden>
     <header class="topbar">
-      <div id="card-drag" class="brand-group" title="按住拖曳移動">
+      <div id="card-drag" class="brand-group" title="按住拖曳移動｜滑鼠右鍵可縮小至系統列或關閉程式">
         <span class="brand-title">門診助手</span>
         <span id="sync-badge" class="sync-badge idle">待機中</span>
       </div>
       <div class="win-actions">
-        <button id="card-tray-btn" class="icon-btn" title="縮小至系統列" aria-label="縮小至系統列">—</button>
-        <button id="collapse-btn" class="icon-btn" title="收折為小膠囊" aria-label="收折">▼</button>
-        <button id="close-btn" class="icon-btn close" title="關閉輔助視窗" aria-label="關閉">✕</button>
+        <button id="collapse-btn" class="icon-btn" title="收折為小卡" aria-label="收折">▼</button>
       </div>
     </header>
 
@@ -68,13 +64,17 @@
       <!-- Patient Header + Rx Status -->
       <section class="patient-banner">
         <div class="patient-meta">
-          <span id="pt-demo" class="pt-demo">--・--歲</span>
+          <span class="demo-wrap">
+            <span id="pt-demo" class="pt-demo">--・--歲</span>
+            <span id="three-highs-badge" class="three-highs-badge" hidden></span>
+          </span>
           <div class="rx-badges">
             <span id="drug-track-badge" class="track-badge" hidden>--</span>
             <span id="rx-badge" class="rx-badge naive">未曾用藥</span>
           </div>
         </div>
         <div id="rx-detail" class="rx-detail"></div>
+        <div id="unsaved-statin-banner" class="unsaved-banner" hidden></div>
         <div id="target-banner" class="target-banner" hidden></div>
       </section>
 

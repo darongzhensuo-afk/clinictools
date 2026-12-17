@@ -112,6 +112,188 @@ def classify_drug(drug_info: dict) -> str | None:
     return None
 
 
+_KDRUG_CONF_TRANS = str.maketrans("OQIL|", "00111")
+
+_SHORT_TRACK_MAP = {
+    "table1": "表一",
+    "table2": "表二",
+    "ezetimibe_6w": "2.6.2",
+    "ezetimibe_3m": "2.6.2(3m)",
+    "combo_6w": "2.6.3",
+    "combo_3m": "2.6.3(3m)",
+}
+
+_BRAND_PRIORITY_RULES: list[tuple[re.Pattern, str]] = [
+    (re.compile(r"TULIP.*SDZ|妥寧\s*\(?\s*SDZ", re.I), "OTULI1"),
+    (re.compile(r"TULIP|妥寧", re.I), "OTULI"),
+    (re.compile(r"ATOTY.*10\s*MG|10\s*MG.*ATOTY", re.I), "OLIPI5"),
+    (re.compile(r"ATOTY|亞妥悠", re.I), "OLIPI2"),
+    (re.compile(r"ANXOLIGHTOR|善脂瑩", re.I), "OLIPI3"),
+    (re.compile(r"ATORVA(?!STATIN)|立脂妥", re.I), "OLIPI4"),
+    (re.compile(r"ATORIN|降脂妥", re.I), "OLIPI"),
+    (re.compile(r"LIPITOR|立普妥", re.I), "OLIPI0"),
+    (re.compile(r"LIVALO|力清之", re.I), "OLIVA"),
+    (re.compile(r"ROSULATOR|利降脂|ROSUVASTATIN\s*\(?\s*CRESTOR\s*\)?", re.I), "OROSU"),
+    (re.compile(r"ROSUVASTATIN|CRESTOR\s*10\s*MG|冠脂妥.*10\s*(?:MG|毫克)", re.I), "OROS0"),
+    (re.compile(r"CRESTOR|冠脂妥", re.I), "OCRES"),
+    (re.compile(r"CADUET|脂脈優", re.I), "OCADU0"),
+    (re.compile(r"LESCOL|益脂可", re.I), "OLESC"),
+    (re.compile(r"MEVALOTIN|美百樂鎮|PRAVASTATIN\s*原廠", re.I), "OPRAV2"),
+    (re.compile(r"MAXATIN|抹脂|PRAVASTATIN\s*衛達", re.I), "OPRAV1"),
+    (re.compile(r"MECHOL|勝脂|PRAVASTATIN\s*永信", re.I), "OPRAV"),
+    (re.compile(r"LOZUTIN|路脂定", re.I), "OLOVA2"),
+    (re.compile(r"DELIPIC|舒脂", re.I), "OLOVA1"),
+    (re.compile(r"LESLIPID|特拿脂", re.I), "OLOVA"),
+    (re.compile(r"LOVATIN", re.I), "D2LOV"),
+    (re.compile(r"LOVASTA(?!/)", re.I), "DTLOV2"),
+    (re.compile(r"LOVAST(?![A-Z])", re.I), "DTLOVA"),
+    (re.compile(r"SIMPOTIN|血保定", re.I), "OZOCO2"),
+    (re.compile(r"SIMVAHEXAL|喜克脂", re.I), "OZOCO1"),
+    (re.compile(r"SIVASIN|律脂|ZOCOR\s*永信", re.I), "OZOCO"),
+    (re.compile(r"EZETROL|怡妥", re.I), "OEZET"),
+    (re.compile(r"SIMA\s*\+\s*EZETIMIBE|VYTORIN.*10\s*[/;]\s*20", re.I), "EZE0"),
+    (re.compile(r"VYTORIN|維妥力", re.I), "OVYTO"),
+    (re.compile(r"QUESTRAN", re.I), "DGQUES"),
+]
+
+_GENERIC_NAME_TOKENS = {
+    "TABLET", "TABLETS", "COATED", "STATIN", "CALCIUM", "SODIUM",
+    "LIPID", "CHOLESTEROL", "CAPSULE", "CAPSULES", "RELEASE",
+}
+
+_GENERIC_CJK_TOKENS = {
+    "複方", "原廠", "學名", "膜衣錠", "膜衣", "糖衣錠", "糖衣", "腸溶錠", "腸溶",
+    "持續性", "緩釋錠", "緩釋", "口溶錠", "口溶", "發泡錠", "咀嚼錠", "軟膠囊",
+    "硬膠囊", "膠囊", "錠劑", "毫克", "公克", "公撮", "糖漿", "懸液", "粉劑",
+    "顆粒", "外用", "內服", "自費", "健保", "公費", "專案", "管四", "管三",
+    "永信", "衛達", "信東", "生達", "中化", "南光", "十全", "強生", "杏輝",
+}
+
+_UNSAVED_INDEX_CACHE: tuple | None = None
+
+
+def _get_unsaved_lipid_index(
+    drugs_master: dict[str, dict],
+) -> tuple[dict[str, tuple[dict, dict]], dict[str, str], list[tuple[str, list[str], list[str]]]]:
+    global _UNSAVED_INDEX_CACHE
+    use_cache = len(drugs_master) >= 50
+    if use_cache and _UNSAVED_INDEX_CACHE is not None:
+        cached_ref, cached_len, cached_idx = _UNSAVED_INDEX_CACHE
+        if cached_ref is drugs_master and cached_len == len(drugs_master):
+            return cached_idx
+
+    chol_by_kdrug: dict[str, tuple[dict, dict]] = {}
+    confusable_map: dict[str, list[str]] = {}
+    non_chol_conf: set[str] = set()
+    non_chol_texts_cjk: list[str] = []
+    non_chol_texts_eng: list[str] = []
+
+    for kd, info in drugs_master.items():
+        k_up = kd.strip().upper()
+        is_chol = False
+        if classify_drug(info) == "lipid":
+            tr = classify_lipid_track(info)
+            if tr["track"] not in ("tg", "unknown"):
+                chol_by_kdrug[k_up] = (info, tr)
+                norm_k = k_up.translate(_KDRUG_CONF_TRANS)
+                confusable_map.setdefault(norm_k, []).append(k_up)
+                is_chol = True
+        if not is_chol:
+            non_chol_conf.add(k_up.translate(_KDRUG_CONF_TRANS))
+            d_txt = f"{info.get('desc1', '')} {info.get('desc2', '')}"
+            non_chol_texts_cjk.append(d_txt)
+            non_chol_texts_eng.append(re.sub(r"\s+", "", d_txt.upper()))
+
+    unique_conf_map = {
+        nk: ks[0]
+        for nk, ks in confusable_map.items()
+        if len(ks) == 1 and nk not in non_chol_conf
+    }
+    joined_non_chol_cjk = "\n".join(non_chol_texts_cjk)
+    joined_non_chol_eng = "\n".join(non_chol_texts_eng)
+
+    fallback_tokens: list[tuple[str, list[str], list[str]]] = []
+    for k_up, (info, _) in chol_by_kdrug.items():
+        desc1 = (info.get("desc1") or "").strip()
+        cjk_parts = [
+            cp for cp in re.findall(r"[\u4e00-\u9fff]{2,6}", desc1)
+            if cp not in _GENERIC_CJK_TOKENS and cp not in joined_non_chol_cjk
+        ]
+        eng_parts = [
+            ep for ep in re.findall(r"[A-Z]{6,}", desc1.upper())
+            if ep not in _GENERIC_NAME_TOKENS and ep not in joined_non_chol_eng
+        ]
+        if cjk_parts or eng_parts:
+            fallback_tokens.append((k_up, cjk_parts, eng_parts))
+
+    idx = (chol_by_kdrug, unique_conf_map, fallback_tokens)
+    if use_cache:
+        _UNSAVED_INDEX_CACHE = (drugs_master, len(drugs_master), idx)
+    return idx
+
+
+def match_unsaved_lipid_drugs(ocr_lines: list[str], drugs_master: dict[str, dict]) -> list[dict]:
+    """Match OCR lines from WHT's unsaved Rx box against clinic cholesterol-lowering drugs."""
+    chol_by_kdrug, unique_conf_map, fallback_tokens = _get_unsaved_lipid_index(drugs_master)
+
+    matched_kds: list[str] = []
+    seen: set[str] = set()
+
+    def _add_hit(kd: str):
+        if kd in chol_by_kdrug and kd not in seen:
+            seen.add(kd)
+            matched_kds.append(kd)
+
+    for raw_line in ocr_lines:
+        line = (raw_line or "").strip()
+        if not line:
+            continue
+        up = line.upper()
+        tokens = re.findall(r"[A-Z0-9]{4,10}", up)
+        line_hit = False
+
+        # Tier 1: exact or 1-to-1 confusable KDRUG match
+        for tok in tokens:
+            if tok in chol_by_kdrug:
+                _add_hit(tok)
+                line_hit = True
+            else:
+                nk = tok.translate(_KDRUG_CONF_TRANS)
+                if nk in unique_conf_map:
+                    _add_hit(unique_conf_map[nk])
+                    line_hit = True
+
+        # Tier 2: ordered specific clinic brand / Chinese name rules
+        if not line_hit:
+            for pat, target_kd in _BRAND_PRIORITY_RULES:
+                if pat.search(line) and target_kd in chol_by_kdrug:
+                    _add_hit(target_kd)
+                    line_hit = True
+                    break
+
+        # Tier 3: dynamic fallback for any newly added clinic statin in CO09D
+        if not line_hit:
+            compact_up = re.sub(r"\s+", "", up)
+            for kd, cjk_parts, eng_parts in fallback_tokens:
+                if any(cp in line for cp in cjk_parts) or any(ep in compact_up for ep in eng_parts):
+                    _add_hit(kd)
+                    break
+
+    results = []
+    for kd in matched_kds:
+        info, tr = chol_by_kdrug[kd]
+        track = tr["track"]
+        results.append({
+            "kdrug": kd,
+            "name": info["display_name"],
+            "dno": tr["dno"],
+            "track": track,
+            "track_label": tr["track_label"],
+            "short_track": _SHORT_TRACK_MAP.get(track, track),
+        })
+    return results
+
+
 def _to_num(val: str) -> float | None:
     m = NUM_VAL_RE.fullmatch((val or "").strip())
     if not m:
@@ -326,7 +508,7 @@ def _extract_diagnoses(dx_m: list[dict], dx_e: list[dict], today: date) -> dict:
 
     for row in dx_m:
         dt_roc = (row.get("IDATE") or "").strip()
-        for col in ("LACD01", "LACD02", "LACD03", "LACD04", "LACD05"):
+        for col in ("LABNO", "LACD01", "LACD02", "LACD03", "LACD04", "LACD05"):
             val = row.get(col, "")
             if val:
                 record(val, dt_roc)
@@ -401,11 +583,15 @@ class LipidNhi261Module:
                 if dt_obj and dt_obj < first_rx_dt:
                     item["is_pre_rx"] = True
 
-        # 3-source DM evaluation
+        cur_3h = ctx.get("current_three_highs") or {}
+
+        # 3-source DM evaluation (+ live current-visit unsaved DM diagnosis)
         dm_evidence = []
         if "dm_icd" in dx_hits:
             h = dx_hits["dm_icd"]
             dm_evidence.append(f"診斷 {h['code']} ({h['display_date']})")
+        elif cur_3h.get("dm"):
+            dm_evidence.append("當次診斷 (看診中)")
         abn_a1c = [(dt, roc, val) for dt, roc, val in extra["hba1c_all"] if val >= 6.5]
         if abn_a1c:
             _, roc, val = abn_a1c[0]
@@ -416,12 +602,20 @@ class LipidNhi261Module:
 
         ckd_checked, ckd_evidence, ckd_hint, dialysis_warning = _evaluate_ckd(dx_hits, extra)
 
+        htn_checked = ("htn" in dx_hits) or bool(cur_3h.get("htn"))
+        if "htn" in dx_hits:
+            htn_evidence = [f"診斷 {dx_hits['htn']['code']} ({dx_hits['htn']['display_date']})"]
+        elif cur_3h.get("htn"):
+            htn_evidence = ["當次診斷 (看診中)"]
+        else:
+            htn_evidence = []
+
         auto_risks = {
             "dm": {"checked": bool(dm_evidence), "evidence": dm_evidence},
             "ckd": {"checked": ckd_checked, "evidence": ckd_evidence},
             "htn": {
-                "checked": "htn" in dx_hits,
-                "evidence": [f"診斷 {dx_hits['htn']['code']} ({dx_hits['htn']['display_date']})"] if "htn" in dx_hits else [],
+                "checked": htn_checked,
+                "evidence": htn_evidence,
             },
             "cad": {
                 "checked": "cad" in dx_hits,

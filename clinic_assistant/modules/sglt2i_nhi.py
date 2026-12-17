@@ -278,7 +278,7 @@ def _extract_dx(dx_m: list[dict], dx_e: list[dict], today: date) -> dict:
 
     for row in dx_m:
         dt_roc = (row.get("IDATE") or "").strip()
-        for col in ("LACD01", "LACD02", "LACD03", "LACD04", "LACD05"):
+        for col in ("LABNO", "LACD01", "LACD02", "LACD03", "LACD04", "LACD05"):
             if row.get(col):
                 record(row[col], dt_roc)
 
@@ -304,11 +304,14 @@ class Sglt2iNhiModule:
         dx_res = _extract_dx(ctx["dx_m"], ctx["dx_e"], today)
         dx_hits = dx_res["hits"]
 
+        cur_3h = ctx.get("current_three_highs") or {}
         is_t1dm = "t1dm" in dx_hits
         dm_ev = []
         if "t2dm" in dx_hits:
             h = dx_hits["t2dm"]
             dm_ev.append(f"診斷 {h['code']} ({h['display_date']})")
+        elif cur_3h.get("dm") and not is_t1dm:
+            dm_ev.append("當次診斷 (看診中)")
         if not is_t1dm and labs["hba1c"] is not None and labs["hba1c"] >= 6.5:
             dm_ev.append(f"HbA1c {labs['hba1c']:g}% ({labs['hba1c_date']})")
         if not is_t1dm and rx_info["metformin"]:

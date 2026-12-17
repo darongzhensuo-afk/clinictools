@@ -70,7 +70,7 @@ class DbfStore:
                 return self._co01m_by_cid
 
         count, start, size, cols = parse_dbf_header(path)
-        fields = ["KCSTMR", "MNAME", "MSEX", "MBIRTHDT", "MTELH"]
+        fields = ["KCSTMR", "MNAME", "MSEX", "MBIRTHDT", "MTELH", "MTELO"]
         idx = {k: cols[k] for k in fields if k in cols}
         master: dict[str, dict] = {}
         with self._open_with_retry(path) as f:
@@ -95,7 +95,13 @@ class DbfStore:
                 nm = normalize_text(row.get("MNAME", ""))
                 sex = row.get("MSEX", "").strip()
                 birth = row.get("MBIRTHDT", "").strip()
-                tel = re.sub(r"\D", "", row.get("MTELH", ""))
+                tels = {
+                    t for t in (
+                        re.sub(r"\D", "", row.get("MTELH", "")),
+                        re.sub(r"\D", "", row.get("MTELO", "")),
+                    )
+                    if t
+                }
                 if entry is None:
                     master[cid] = {
                         "cid": cid,
@@ -103,7 +109,7 @@ class DbfStore:
                         "names": {nm} if nm else set(),
                         "sex": {sex} if sex else set(),
                         "birth": {birth} if birth else set(),
-                        "tel": {tel} if tel else set(),
+                        "tel": tels,
                         "primary_sex": sex,
                         "primary_birth": birth,
                     }
@@ -114,8 +120,7 @@ class DbfStore:
                         entry["sex"].add(sex)
                     if birth:
                         entry["birth"].add(birth)
-                    if tel:
-                        entry["tel"].add(tel)
+                    entry["tel"].update(tels)
 
         with self._lock:
             self._co01m_sig = sig

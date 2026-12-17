@@ -13,12 +13,30 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from app import ClinicAssistantController  # noqa: E402
 from core.config import resolve_visw_dir  # noqa: E402
-from core.dbf_store import DbfStore  # noqa: E402
-from core.patient_context import build_patient_context  # noqa: E402
-from core.wht_tracker import WhtTracker, _extract_candidate_ids, parse_title_fields  # noqa: E402
+from core.dbf_store import DbfStore, normalize_text  # noqa: E402
+from core.patient_context import (  # noqa: E402
+    build_patient_context,
+    detect_three_highs,
+    empty_three_highs,
+    match_current_visit_three_highs,
+)
+from core.toast_bubble import ToastBubbleManager  # noqa: E402
+from core.wht_tracker import (  # noqa: E402
+    WhtTracker,
+    _extract_candidate_ids,
+    _locate_dx_box,
+    parse_title_fields,
+    verify_patient_candidates,
+)
 from modules.lab_copy import LabCopyModule  # noqa: E402
-from modules.lipid_nhi_261 import LipidNhi261Module, classify_drug, classify_lipid_track  # noqa: E402
+from modules.lipid_nhi_261 import (  # noqa: E402
+    LipidNhi261Module,
+    classify_drug,
+    classify_lipid_track,
+    match_unsaved_lipid_drugs,
+)
 from modules.sglt2i_nhi import Sglt2iNhiModule  # noqa: E402
 
 
@@ -296,6 +314,38 @@ class TestClinicalRulesAndClassifier(unittest.TestCase):
         # Split tokens "100" + "1234"
         c3, _ = _extract_candidate_ids([("1001234", [("100", (20, 100)), ("1234", (90, 100))])], 1920, 1080, scale=2.0)
         self.assertIn("1001234", c3)
+        # Merged ID+CJK token with O/0 confusion ("O000123測試名")
+        c4, tb4 = _extract_candidate_ids([("O000123測錯字", [("O000123測錯字", (20, 100))])], 1920, 1080, scale=2.0)
+        self.assertIn("123", c4)
+
+        # 4-tier verification: partial MingLiU bitmap name hit (only 1 of 3 chars) + strict sex/birth + tel
+        mock_master = {
+            "123": {
+                "cid": "123",
+                "k7": "0000123",
+                "names": {"王測試"},
+                "sex": {"0"},
+                "birth": {"0550101"},
+                "tel": {"0912345678"},
+            },
+            "999": {
+                "cid": "999",
+                "k7": "0000999",
+                "names": {"林其他"},
+                "sex": {"0"},
+                "birth": {"0550101"},
+                "tel": {"0987654321"},
+            },
+        }
+        # 6-digit birth without leading zero also matches 0550101
+        tf_ok = parse_title_fields("女  年齡:71.1.0  生日:550101  電話:0912-345678")
+        self.assertEqual(verify_patient_candidates(c4, tb4, tf_ok, mock_master), ["123"])
+        # Wrong birth strictly rejected even when ID matches
+        tf_bad_birth = parse_title_fields("女  年齡:70.1.0  生日:0560101  電話:0912-345678")
+        self.assertEqual(verify_patient_candidates(c4, tb4, tf_bad_birth, mock_master), [])
+        # Wrong sex strictly rejected even when ID matches
+        tf_bad_sex = parse_title_fields("男  年齡:71.1.0  生日:0550101  電話:0912-345678")
+        self.assertEqual(verify_patient_candidates(c4, tb4, tf_bad_sex, mock_master), [])
 
     def test_lab_copy_module_and_js_formatter(self):
         mod = LabCopyModule()
@@ -356,7 +406,11 @@ class TestClinicalRulesAndClassifier(unittest.TestCase):
         assert.ok(lines[1].includes(' - '));
         assert.ok(!lines[1].includes('↑'));
         assert.ok(lines[2].startsWith('1150915'));
-        // Verify equal column alignment across header & rows
+        // Verify leading header padding is preserved when trimming trailing whitespace only
+        const copiedTbl = tbl.replace(/[\\s\\r\\n]+$/, '');
+        const copiedLines = copiedTbl.split('\\n');
+        assert.ok(copiedLines[0].startsWith('       '));
+        assert.strictEqual(copiedLines[0].length, copiedLines[1].length);
         assert.strictEqual(lines[0].length, lines[1].length);
         assert.strictEqual(lines[1].length, lines[2].length);
         // Latest date with only TSH/non-chronic falls back on quick copy
@@ -366,6 +420,334 @@ class TestClinicalRulesAndClassifier(unittest.TestCase):
         """
         proc = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
         self.assertIn("LAB_COPY_JS_OK", proc.stdout)
+
+    def test_three_highs_detection(self):
+        self.assertFalse(detect_three_highs(
+            [{"LACD01": "J069", "LACD02": "", "LACD03": "", "LACD04": "", "LACD05": ""}],
+            [],
+        )["has_any"])
+        th = detect_three_highs(
+            [{"LACD01": "I10", "LACD02": "E11.9", "LACD03": "", "LACD04": "", "LACD05": ""}],
+            [{"LACD_EXT": "E785"}],
+        )
+        self.assertTrue(th["has_any"])
+        self.assertTrue(th["htn"] and th["dm"] and th["hld"])
+        self.assertEqual(th["labels"], ["高血壓", "糖尿病", "高血脂"])
+
+        th_icd9 = detect_three_highs(
+            [{"LACD01": "272.4", "LACD02": "", "LACD03": "", "LACD04": "", "LACD05": ""}],
+            [],
+        )
+        self.assertTrue(th_icd9["has_any"])
+        self.assertEqual(th_icd9["labels"], ["高血脂"])
+
+        # LABNO primary diagnosis + LACD01 secondary diagnosis (e.g., CAD primary + DM secondary)
+        th_labno = detect_three_highs(
+            [{"LABNO": "I10", "LACD01": "", "LACD02": "", "LACD03": "", "LACD04": "", "LACD05": ""}],
+            [],
+        )
+        self.assertTrue(th_labno["htn"])
+
+        mod = LipidNhi261Module()
+        ctx_cad_dm = {
+            "cid": "997",
+            "k7": "0000997",
+            "demographics": {"gender": "male", "gender_label": "男", "age": 62, "birth_roc": "0530101"},
+            "labs": [],
+            "dx_m": [{"IDATE": "1151216", "LABNO": "I25111", "LACD01": "E119", "LACD02": "N400", "LACD03": "", "LACD04": "", "LACD05": ""}],
+            "dx_e": [],
+            "rx": [],
+            "drugs_master": {},
+            "today": date(2026, 12, 16),
+        }
+        res_cad_dm = mod.evaluate(ctx_cad_dm)
+        self.assertTrue(res_cad_dm["auto_risks"]["cad"]["checked"])
+        self.assertTrue(res_cad_dm["auto_risks"]["dm"]["checked"])
+
+    def test_locate_dx_box_covers_two_columns(self):
+        from PIL import Image
+
+        # Synthetic 1920x1080 WHT frame: olive dx grid (350..546), divider at 346, white bar at 550
+        img = Image.new("RGB", (1920, 1080), (180, 210, 170))
+        for x in range(0, 800):
+            img.putpixel((x, 346), (120, 120, 120))
+            for y in range(550, 560):
+                img.putpixel((x, y), (255, 255, 255))
+        box = _locate_dx_box(img, "ImageGrab")
+        self.assertGreaterEqual(box[2], int(1920 * 0.40))
+        self.assertGreaterEqual(box[3], int(1080 * 0.50))
+        self.assertLessEqual(box[2], int(1920 * 0.42))
+
+    def test_current_visit_three_highs_matcher(self):
+        # Focused ICD-10/9 codes (including OCR-confused l10 / 110)
+        r1 = match_current_visit_three_highs(["1 I10", "2 E11.9", "3 E78.5"])
+        self.assertTrue(r1["has_any"] and r1["htn"] and r1["dm"] and r1["hld"])
+        self.assertEqual(r1["labels"], ["高血壓", "糖尿病", "高血脂"])
+
+        self.assertTrue(match_current_visit_three_highs(["l10"])["htn"])
+        self.assertTrue(match_current_visit_three_highs(["110"])["htn"])
+        self.assertTrue(match_current_visit_three_highs(["272.4"])["hld"])
+
+        # Unfocused Chinese disease descriptions from CO07A / ICD10CM (including OCR spaces & Big5 truncation)
+        r2 = match_current_visit_three_highs([
+            "本 態 性 (原發性) 高 血 壓",
+            "併有腎病表徵之第二型(非胰島素依賴型",
+            "純高甘油脂血症",
+        ])
+        self.assertEqual(r2["labels"], ["高血壓", "糖尿病", "高血脂"])
+
+        self.assertEqual(match_current_visit_three_highs(["第二型糖尿病，未伴有併發症"])["labels"], ["糖尿病"])
+        self.assertEqual(match_current_visit_three_highs(["純高膽固醇血症"])["labels"], ["高血脂"])
+        self.assertEqual(match_current_visit_three_highs(["混合型高血脂症"])["labels"], ["高血脂"])
+
+        # Strict non-matches & false-positive exclusions
+        non_matches = [
+            "L10 天疱瘡",
+            "J10 流感",
+            "R03.0 血壓上升，非診斷為高血壓者",
+            "R73.03 糖尿病前期",
+            "E15 非糖尿病的低血糖性昏迷",
+            "I27.0 原發性肺性高血壓",
+            "Z83.42 家族性高膽固醇血症之家族史",
+            "J06.9 急性上呼吸道感染",
+            "E78.6 脂蛋白缺乏",
+        ]
+        for line in non_matches:
+            res = match_current_visit_three_highs([line])
+            self.assertFalse(res["has_any"], f"Unexpected match for: {line} -> {res}")
+
+    def test_auto_window_state_machine_pill_and_tray(self):
+        visw_dir = resolve_visw_dir()
+        ctrl = ClinicAssistantController(visw_dir, smoke_test=True)
+        # Ensure pure state-machine test without real window
+        ctrl.window = None
+
+        no_3h = empty_three_highs()
+        has_htn = {"has_any": True, "htn": True, "dm": False, "hld": False, "labels": ["高血壓"]}
+
+        # 1. Pill mode: historical 三高 alone must NOT auto-expand
+        self.assertFalse(ctrl._in_tray)
+        self.assertTrue(ctrl._is_collapsed)
+        ctrl._sync_auto_window_state({
+            "status": "confirmed",
+            "session_token": "tok-A",
+            "current_three_highs": no_3h,
+            "historical_three_highs": has_htn,
+        })
+        self.assertTrue(ctrl._is_collapsed)
+        self.assertFalse(ctrl._in_tray)
+
+        # Mid-visit 三高 appears on tok-A -> auto-expands from pill
+        ctrl._sync_auto_window_state({
+            "status": "confirmed",
+            "session_token": "tok-A",
+            "current_three_highs": has_htn,
+            "historical_three_highs": has_htn,
+        })
+        self.assertFalse(ctrl._is_collapsed)
+        self.assertEqual(ctrl._auto_expand_origin, "pill")
+
+        # Same patient OCR flicker to no_3h must NOT collapse mid-visit
+        ctrl._sync_auto_window_state({
+            "status": "confirmed",
+            "session_token": "tok-A",
+            "current_three_highs": no_3h,
+            "historical_three_highs": has_htn,
+        })
+        self.assertFalse(ctrl._is_collapsed)
+
+        # Switching to another non-三高 patient collapses back to pill
+        ctrl._sync_auto_window_state({
+            "status": "confirmed",
+            "session_token": "tok-B",
+            "current_three_highs": no_3h,
+            "historical_three_highs": no_3h,
+        })
+        self.assertTrue(ctrl._is_collapsed)
+        self.assertFalse(ctrl._in_tray)
+        self.assertIsNone(ctrl._auto_expand_origin)
+
+        # 2. System Tray mode: historical 三高 alone stays in tray
+        ctrl.minimize_to_tray(from_user=True)
+        self.assertTrue(ctrl._in_tray)
+        ctrl._sync_auto_window_state({
+            "status": "confirmed",
+            "session_token": "tok-C",
+            "current_three_highs": no_3h,
+            "historical_three_highs": has_htn,
+        })
+        self.assertTrue(ctrl._in_tray)
+
+        # Mid-visit 三高 appears on tok-C -> auto-restores & expands out of tray
+        ctrl._sync_auto_window_state({
+            "status": "confirmed",
+            "session_token": "tok-C",
+            "current_three_highs": has_htn,
+            "historical_three_highs": has_htn,
+        })
+        self.assertFalse(ctrl._in_tray)
+        self.assertFalse(ctrl._is_collapsed)
+        self.assertEqual(ctrl._auto_expand_origin, "tray")
+
+        # Returning to waiting list auto-returns back to System Tray
+        ctrl._sync_auto_window_state({"status": "no_chart"})
+        self.assertTrue(ctrl._in_tray)
+        self.assertIsNone(ctrl._auto_expand_origin)
+
+        # Switching directly from auto-expanded tray patient to non-三高 patient returns to Tray
+        ctrl._sync_auto_window_state({
+            "status": "confirmed",
+            "session_token": "tok-D",
+            "current_three_highs": has_htn,
+        })
+        self.assertFalse(ctrl._in_tray)
+        self.assertFalse(ctrl._is_collapsed)
+        ctrl._sync_auto_window_state({
+            "status": "confirmed",
+            "session_token": "tok-E",
+            "current_three_highs": no_3h,
+        })
+        self.assertTrue(ctrl._in_tray)
+
+        # 3. Manual dismissal on same patient prevents re-expanding; next patient resets
+        ctrl._sync_auto_window_state({
+            "status": "confirmed",
+            "session_token": "tok-F",
+            "current_three_highs": has_htn,
+        })
+        self.assertFalse(ctrl._in_tray)
+        ctrl.minimize_to_tray(from_user=True)
+        self.assertTrue(ctrl._in_tray)
+        ctrl._sync_auto_window_state({
+            "status": "confirmed",
+            "session_token": "tok-F",
+            "current_three_highs": has_htn,
+        })
+        self.assertTrue(ctrl._in_tray)  # still dismissed for tok-F
+
+        ctrl._sync_auto_window_state({
+            "status": "confirmed",
+            "session_token": "tok-G",
+            "current_three_highs": has_htn,
+        })
+        self.assertFalse(ctrl._in_tray)
+        self.assertFalse(ctrl._is_collapsed)
+
+    def test_unsaved_statin_matcher(self):
+        drugs = {
+            "OLIPI0": {"kdrug": "OLIPI0", "dno": "BC22890100", "datc": "C10AA05", "desc1": "Lipitor立普妥20mg", "desc2": "Lipitor原廠20mg", "display_name": "Lipitor立普妥20mg"},
+            "OLIPI2": {"kdrug": "OLIPI2", "dno": "AC55952100", "datc": "C10AA05", "desc1": "Atoty亞妥悠20mg tab", "desc2": "Lipitor20mg/Atoty tab", "display_name": "Atoty亞妥悠20mg tab"},
+            "OLIPI5": {"kdrug": "OLIPI5", "dno": "AC51598100", "datc": "C10AA05", "desc1": "ATOTY F.C.T 10mg", "desc2": "", "display_name": "ATOTY F.C.T 10mg"},
+            "OTULI": {"kdrug": "OTULI", "dno": "BA25200100", "datc": "C10AA05", "desc1": "Tulip妥寧10mg", "desc2": "Tulip原廠10mg", "display_name": "Tulip妥寧10mg"},
+            "OTULI1": {"kdrug": "OTULI1", "dno": "BC28789100", "datc": "C10AA05", "desc1": "Tulip妥寧(SDZ)10mg", "desc2": 'Tulip"SDZ"原廠10mg', "display_name": "Tulip妥寧(SDZ)10mg"},
+            "OCRES": {"kdrug": "OCRES", "dno": "BC24597100", "datc": "C10AA07", "desc1": "Crestor冠脂妥5mg", "desc2": "Crestor原廠5mg", "display_name": "Crestor冠脂妥5mg"},
+            "OROS0": {"kdrug": "OROS0", "dno": "BC24131100", "datc": "C10AA07", "desc1": "ROSUVASTATIN CALCIUM", "desc2": "CRESTOR 10MG FILM-COATED TABLE", "display_name": "ROSUVASTATIN CALCIUM"},
+            "OROSU": {"kdrug": "OROSU", "dno": "AB57940100", "datc": "C10AA07", "desc1": "Rosulator利降脂10mg", "desc2": "Rosuvastatin(Crestor) 10mg", "display_name": "Rosulator利降脂10mg"},
+            "OCADU0": {"kdrug": "OCADU0", "dno": "BC24391100", "datc": "C10BX03", "desc1": "複方Caduet脂脈優5;10mg", "desc2": "Caduet原廠5;10mg", "display_name": "複方Caduet脂脈優5;10mg"},
+            "OPRAV": {"kdrug": "OPRAV", "dno": "AC48684100", "datc": "C10AA03", "desc1": "MECHOL勝脂40mg tab", "desc2": "PRAVASTATIN永信40mg tab", "display_name": "MECHOL勝脂40mg tab"},
+            "EZE0": {"kdrug": "EZE0", "dno": "BC24250100", "datc": "C10BA02", "desc1": "SIMA+EZETIMIBE", "desc2": "(釋)VYTORIN TABLETS 10/20MG", "display_name": "SIMA+EZETIMIBE"},
+            "OVYTO": {"kdrug": "OVYTO", "dno": "B024252100", "datc": "C10BA02", "desc1": "Vytorin維妥力10;10mg", "desc2": "Vytorin維妥力10;10mg", "display_name": "Vytorin維妥力10;10mg"},
+            "OAMAR1": {"kdrug": "OAMAR1", "dno": "AB58071100", "datc": "A10BD02", "desc1": "Glimet利控糖2;500mg", "desc2": "複方AmarylM/Glimet2;500mg", "display_name": "Glimet利控糖2;500mg"},
+            "OFENO": {"kdrug": "OFENO", "dno": "BC23770100", "datc": "C10AB05", "desc1": "Lipanthyl弗尼利脂寧160mg", "desc2": "", "display_name": "Lipanthyl弗尼利脂寧160mg"},
+            "ONYST": {"kdrug": "ONYST", "dno": "A012345100", "datc": "A07AA02", "desc1": "Nystatin 50萬單位", "desc2": "", "display_name": "Nystatin"},
+        }
+        # Exact KDRUG + OCR O/0 confusable + Tulip SDZ disambiguation + TG/Nystatin exclusion
+        h1 = match_unsaved_lipid_drugs(["OLIPIO Lipitor立普妥20mg", "Lipanthyl", "Nystatin"], drugs)
+        self.assertEqual([(x["kdrug"], x["track"]) for x in h1], [("OLIPI0", "table1")])
+
+        h2 = match_unsaved_lipid_drugs(["Crestor冠脂妥5mg"], drugs)
+        self.assertEqual([(x["kdrug"], x["track"]) for x in h2], [("OCRES", "table2")])
+
+        h3 = match_unsaved_lipid_drugs(["Tulip妥寧(SDZ)10mg", "Atoty亞妥悠20mg tab"], drugs)
+        self.assertEqual([(x["kdrug"], x["track"]) for x in h3], [("OTULI1", "table1"), ("OLIPI2", "table2")])
+
+        h4 = match_unsaved_lipid_drugs(["ROSUVASTATIN CALCIUM", "Vytorin維妥力"], drugs)
+        self.assertEqual([(x["kdrug"], x["track"]) for x in h4], [("OROS0", "table1"), ("OVYTO", "combo_6w")])
+
+        # Combo-prefix regression: non-lipid "複方" drugs must NEVER falsely trigger OCADU0 (Caduet)
+        h_combo = match_unsaved_lipid_drugs(
+            ["Glucophage原廠500mg", "複方AmarylM/Glimet2;500mg", "Forxiga 10mg", 'Tulip"SDZ"原廠10mg'],
+            drugs,
+        )
+        self.assertEqual([(x["kdrug"], x["track"]) for x in h_combo], [("OTULI1", "table1")])
+        self.assertEqual(
+            match_unsaved_lipid_drugs(
+                ["複方AmarylM/Glimet2;500mg", "Landuet帝脈複方10;25mg", "甘草止咳複方糖漿120ml"],
+                drugs,
+            ),
+            [],
+        )
+        # Genuine Caduet still matches OCADU0 (table2)
+        for cad_line in ("複方Caduet脂脈優5;10mg", "Caduet原廠5;10mg"):
+            hc = match_unsaved_lipid_drugs([cad_line], drugs)
+            self.assertEqual([(x["kdrug"], x["track"]) for x in hc], [("OCADU0", "table2")])
+
+        # DDESC2 disambiguation & row-numbered focused KDRUG
+        for line, expected in [
+            ("Rosuvastatin(Crestor) 10mg", ("OROSU", "table2")),
+            ("CRESTOR 10MG FILM-COATED TABLE", ("OROS0", "table1")),
+            ("Crestor原廠5mg", ("OCRES", "table2")),
+            ("PRAVASTATIN永信40mg tab", ("OPRAV", "table1")),
+            ("(釋)VYTORIN TABLETS 10/20MG", ("EZE0", "combo_6w")),
+            ("1 OTULI1", ("OTULI1", "table1")),
+        ]:
+            hm = match_unsaved_lipid_drugs([line], drugs)
+            self.assertEqual([(x["kdrug"], x["track"]) for x in hm], [expected], f"Mismatch for {line!r}")
+
+    def test_toast_hover_pause_and_3s_leave_timeout(self):
+        from unittest.mock import patch
+
+        class _FakeForm:
+            IsDisposed = False
+            Opacity = 0.0
+            hidden = False
+
+            def Hide(self):
+                self.hidden = True
+
+        class _FakeTimer:
+            def Stop(self):
+                pass
+
+        mgr = ToastBubbleManager(lambda fn, sync=False: fn())
+        mgr._form = _FakeForm()
+        mgr._timer = _FakeTimer()
+        mgr._phase = "hold"
+        mgr._hold_ms = 5000
+        mgr._phase_start = 100.0
+        mgr._current_opacity = mgr.TARGET_OPACITY
+
+        hovered = [True]
+        mgr._is_cursor_over_bubble = lambda: hovered[0]
+
+        with patch("core.toast_bubble.time.monotonic", return_value=110.0):
+            mgr._on_tick_on_ui()
+        self.assertEqual(mgr._phase, "hold")
+        self.assertTrue(mgr._was_hovered)
+        self.assertEqual(mgr._phase_start, 110.0)
+
+        # Mouse leaves at t=110.5 -> hold timer switches to 3s from t=110.5
+        hovered[0] = False
+        with patch("core.toast_bubble.time.monotonic", return_value=110.5):
+            mgr._on_tick_on_ui()
+        self.assertEqual(mgr._phase, "hold")
+        self.assertEqual(mgr._hold_ms, 3000)
+
+        # At 2.5s after leave (113.0), still holding
+        with patch("core.toast_bubble.time.monotonic", return_value=113.0):
+            mgr._on_tick_on_ui()
+        self.assertEqual(mgr._phase, "hold")
+
+        # At 3.1s after leave (113.6), enters fade_out
+        with patch("core.toast_bubble.time.monotonic", return_value=113.6):
+            mgr._on_tick_on_ui()
+        self.assertEqual(mgr._phase, "fade_out")
+
+        # Moving cursor back during fade_out rescues back into fade_in
+        hovered[0] = True
+        with patch("core.toast_bubble.time.monotonic", return_value=113.7):
+            mgr._on_tick_on_ui()
+        self.assertEqual(mgr._phase, "fade_in")
 
 
 class TestReadOnlyClinicIntegration(unittest.TestCase):
@@ -413,6 +795,51 @@ class TestReadOnlyClinicIntegration(unittest.TestCase):
             self.assertIn(kd, drugs)
             self.assertEqual(classify_lipid_track(drugs[kd])["track"], exp, f"track mismatch for {kd}")
 
+        # Exhaustive CO09D check: 0 false positives across all non-cholesterol drugs (KDRUG, desc1, desc2, normalized)
+        chol_kds = {
+            k.strip().upper()
+            for k, v in drugs.items()
+            if classify_drug(v) == "lipid" and classify_lipid_track(v)["track"] not in ("tg", "unknown")
+        }
+        fp_hits = []
+        for kd, v in drugs.items():
+            if kd.strip().upper() in chol_kds:
+                continue
+            for fn, txt in (
+                ("KDRUG", kd),
+                ("desc1", v["desc1"]),
+                ("desc2", v["desc2"]),
+                ("norm1", normalize_text(v["desc1"])),
+                ("norm2", normalize_text(v["desc2"])),
+            ):
+                if not txt:
+                    continue
+                hits = match_unsaved_lipid_drugs([txt], drugs)
+                if hits:
+                    fp_hits.append((kd, fn, [h["kdrug"] for h in hits]))
+        self.assertEqual(fp_hits, [], f"Unexpected CO09D false positives: {fp_hits[:5]}")
+
+        # All 14 active clinic cholesterol drugs must self-match 1-to-1 on KDRUG, desc1, and desc2
+        active_14 = (
+            "OCRES", "OLIVA", "OLIPI0", "OPRAV", "OTULI1", "OROSU", "OCADU0",
+            "OEZET", "OZOCO2", "OTULI", "OLOVA1", "OLOVA2", "OPRAV2", "EZE0",
+        )
+        for kd in active_14:
+            v = drugs[kd]
+            for fn, txt in (("KDRUG", kd), ("desc1", v["desc1"]), ("desc2", v["desc2"])):
+                if not txt:
+                    continue
+                got = [h["kdrug"] for h in match_unsaved_lipid_drugs([txt], drugs)]
+                self.assertEqual(got, [kd], f"Active drug {kd} {fn} mismatch -> {got}")
+
+        # Formulary combo-Rx regression: OMETF1 + OAMAR1 ("複方...") + OFORX + OTULI1 -> only OTULI1 (never OCADU0)
+        combo_rx_kds = [k for k in ("OMETF1", "OAMAR1", "OFORX", "OTULI1") if k in drugs]
+        if len(combo_rx_kds) == 4:
+            for field in ("desc1", "desc2"):
+                ocr_sim = [drugs[k][field] for k in combo_rx_kds if drugs[k].get(field)]
+                matched_kds = [h["kdrug"] for h in match_unsaved_lipid_drugs(ocr_sim, drugs)]
+                self.assertEqual(matched_kds, ["OTULI1"])
+
         cid_a = self._find_cid_by_probe_hmac("a2ab9871b56e7f786fb2e71b")
         cid_b = self._find_cid_by_probe_hmac("0322cc5a325c0b7c9c025fcf")
         if cid_a is None or cid_b is None:
@@ -440,6 +867,31 @@ class TestReadOnlyClinicIntegration(unittest.TestCase):
         ctx_f100 = build_patient_context(self.store, female_100)
         self.assertEqual(ctx_f100["demographics"]["gender"], "female")
         self.assertEqual(ctx_f100["demographics"]["gender_label"], "女")
+
+        # Verify partial MingLiU 16px name OCR (only 1 of 3 chars) resolves uniquely with strict title sex/birth/tel
+        sample_cid, rec_sample = next(
+            (
+                (c, rec)
+                for c, rec in master.items()
+                if rec["names"]
+                and len(next(iter(rec["names"]))) >= 3
+                and len(rec["primary_birth"]) >= 5
+                and any(len(t) >= 6 for t in rec["tel"])
+            ),
+            (None, None),
+        )
+        self.assertIsNotNone(sample_cid)
+        nm_sample = next(iter(rec_sample["names"]))
+        mid_char = nm_sample[len(nm_sample) // 2]
+        tel_sample = next(t for t in rec_sample["tel"] if len(t) >= 6)
+        sex_lbl_sample = "女" if ("0" in rec_sample["sex"] or "2" in rec_sample["sex"]) else "男"
+        tf_sample = parse_title_fields(
+            f"{sex_lbl_sample}  年齡:60.0.0  生日:{rec_sample['primary_birth']}  電話:{tel_sample}"
+        )
+        self.assertEqual(
+            verify_patient_candidates({sample_cid}, f"{rec_sample['k7']} 誤{mid_char}誤", tf_sample, master),
+            [sample_cid],
+        )
 
         self.assertEqual(len(res_a["lipids"]), 3)
         self.assertEqual(len(res_b["lipids"]), 17)

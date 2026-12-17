@@ -136,13 +136,6 @@ button { cursor: pointer; }
   font-size: 10px;
   flex: none;
 }
-.pill-copy {
-  background: rgba(94, 230, 160, 0.2);
-  color: #b7fce0;
-  font-weight: 700;
-}
-.pill-copy:hover { background: rgba(94, 230, 160, 0.36); }
-.pill-copy.copied { background: #2c8a66; color: #fff; }
 
 /* Expanded Card */
 .card-view {
@@ -193,7 +186,6 @@ button { cursor: pointer; }
   justify-content: center;
 }
 .icon-btn:hover { background: rgba(255, 255, 255, 0.26); }
-.icon-btn.close:hover { background: #b83a3a; }
 
 .module-tabs {
   display: flex;
@@ -321,7 +313,18 @@ button { cursor: pointer; }
   padding: 7px 9px;
 }
 .patient-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.demo-wrap { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .pt-demo { font-weight: 700; font-size: 13.5px; color: var(--ink); }
+.three-highs-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #e1f0ec;
+  color: #175245;
+  border: 1px solid #b4d8ce;
+}
+.three-highs-badge[hidden] { display: none; }
 .rx-badges { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .track-badge {
   font-size: 10.5px;
@@ -353,6 +356,17 @@ button { cursor: pointer; }
 .rx-badge.prior { background: var(--warn-bg); color: var(--warn-fg); }
 .rx-badge.naive { background: var(--neutral-bg); color: var(--neutral-fg); }
 .rx-detail { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.unsaved-banner {
+  margin-top: 5px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+.unsaved-banner[hidden] { display: none; }
+.unsaved-banner.table1 { background: #e1f0ec; color: #175245; border-color: #9ecfc2; }
+.unsaved-banner.table2 { background: #fdf1d4; color: #764e0b; border-color: #e4bf6c; }
 .target-banner {
   margin-top: 5px;
   padding: 4px 7px;
