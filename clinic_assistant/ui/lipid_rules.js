@@ -62,13 +62,16 @@
 
   function calculateOldCore(data) {
     const {
-      cad, cvd, pad, dm, age, gender, htn, smoker, earlyCad,
+      cad, cvd, carotid, pad, dm, age, gender, menopause, htn, smoker, earlyCad,
       lowHdlChecked, tc, ldl, hdl,
     } = data;
 
-    const hasAscvdOrDm = Boolean(cad || cvd || pad || dm);
+    // Per NHI 2.6.1 Table 2, CVD covers atherosclerotic CAD and ischemic cerebrovascular disease (incl. symptomatic carotid stenosis).
+    const hasCvdOrDm = Boolean(cad || cvd || carotid || dm);
+    const hasCarotidOnly = Boolean(carotid && !cad && !cvd && !dm);
+    const padOnlyWarning = Boolean(pad && !hasCvdOrDm);
     const hdlRisk = hdl === null ? Boolean(lowHdlChecked) : lowHdl(hdl, gender, 2);
-    const ageRisk = (gender === 'male' && age >= 45) || (gender === 'female' && age >= 55);
+    const ageRisk = (gender === 'male' && age >= 45) || (gender === 'female' && (age >= 55 || Boolean(menopause)));
 
     let rfCount = 0;
     if (htn) rfCount++;
@@ -84,29 +87,29 @@
     let ldlTarget = 160;
     let lifestyleNeeded = true;
 
-    if (hasAscvdOrDm) {
-      category = '第一類：有心血管疾病或糖尿病';
+    if (hasCvdOrDm) {
+      category = '第一類（心血管疾病／DM）';
       tcThreshold = 160;
       ldlThreshold = 100;
       tcTarget = 160;
       ldlTarget = 100;
       lifestyleNeeded = false;
     } else if (rfCount >= 2) {
-      category = `第二類：無心血管疾病/DM，≥2項危險因子 (${rfCount}項)`;
+      category = `第二類（≥2項危險因子・${rfCount}項）`;
       tcThreshold = 200;
       ldlThreshold = 130;
       tcTarget = 200;
       ldlTarget = 130;
       lifestyleNeeded = true;
     } else if (rfCount === 1) {
-      category = '第三類：無心血管疾病/DM，1項危險因子';
+      category = '第三類（1項危險因子）';
       tcThreshold = 240;
       ldlThreshold = 160;
       tcTarget = 240;
       ldlTarget = 160;
       lifestyleNeeded = true;
     } else {
-      category = '第四類：無心血管疾病/DM，0項危險因子';
+      category = '第四類（0項危險因子）';
       tcThreshold = null;
       ldlThreshold = 190;
       tcTarget = null;
@@ -120,13 +123,23 @@
 
     let passReason = '';
     if (tcThreshold === null) {
-      if (ldlPass) passReason = `LDL-C (${ldl}) ≥ 190 達標 (0項因子僅認LDL-C)`;
-      else passReason = `LDL-C (${ldl !== null ? ldl : '--'}) 未達 190 (0項因子僅認LDL-C)`;
+      if (ldl === null) passReason = '尚無 LDL-C 檢驗值（0項因子僅認 LDL-C ≥ 190）';
+      else if (ldlPass) passReason = `目前 LDL-C ${ldl} ≥ 190，符合給付`;
+      else passReason = `目前 LDL-C ${ldl}，未達起始門檻 190`;
     } else {
-      if (tcPass && ldlPass) passReason = `TC (${tc}) ≥ ${tcThreshold} 且 LDL-C (${ldl}) ≥ ${ldlThreshold}`;
-      else if (ldlPass) passReason = `LDL-C (${ldl}) ≥ ${ldlThreshold} 達標`;
-      else if (tcPass) passReason = `TC (${tc}) ≥ ${tcThreshold} 達標`;
-      else passReason = `TC 未達 ${tcThreshold} 且 LDL-C 未達 ${ldlThreshold}`;
+      if (tcPass && ldlPass) passReason = `TC ${tc} ≥ ${tcThreshold} 且 LDL-C ${ldl} ≥ ${ldlThreshold}，符合給付`;
+      else if (ldlPass) passReason = `LDL-C ${ldl} ≥ ${ldlThreshold}，符合給付`;
+      else if (tcPass) passReason = `TC ${tc} ≥ ${tcThreshold}，符合給付`;
+      else if (tc === null && ldl === null) passReason = '尚無 TC 與 LDL-C 檢驗值，可於下方輸入外院數值';
+      else if (ldl === null) passReason = `TC ${tc}（< ${tcThreshold}），尚無 LDL-C 檢驗值`;
+      else if (tc === null) passReason = `LDL-C ${ldl}（< ${ldlThreshold}），尚無 TC 檢驗值`;
+      else passReason = `目前 TC ${tc}（< ${tcThreshold}）且 LDL-C ${ldl}（< ${ldlThreshold}），未達標準`;
+    }
+    if (hasCarotidOnly) {
+      passReason += '（有症狀頸動脈狹窄須由神經科醫師確立）';
+    }
+    if (padOnlyWarning) {
+      passReason += '；另注意表二未單獨明列 PAD，建議核對合併症或改用表一品項';
     }
 
     return {
@@ -139,7 +152,9 @@
       eligible,
       passReason,
       rfCount,
-      hasAscvdOrDm,
+      hasAscvdOrDm: hasCvdOrDm,
+      hasCarotidOnly,
+      padOnlyWarning,
       hdlRisk,
       ageRisk,
     };
@@ -149,7 +164,7 @@
     const {
       cad, acs, pci, mi1y, miRecurrent, multivesselCad, pad, carotid, plaque,
       cvd, dm, ckd, cac, age, gender, htn, smoker, earlyCad, lowHdlChecked,
-      metabolicSyndrome, ldl, hdl,
+      metabolicSyndrome, hasBaselineLdl190, ldl, hdl,
     } = data;
 
     const hdlRisk = hdl === null ? Boolean(lowHdlChecked) : lowHdl(hdl, gender, 1);
@@ -170,7 +185,7 @@
       (pad && (hasCad || carotid))
     );
     const veryHigh = !extreme && hasAscvd;
-    const high = !extreme && !veryHigh && Boolean(dm || ckd || cac || (ldl !== null && ldl >= 190));
+    const high = !extreme && !veryHigh && Boolean(dm || ckd || cac || hasBaselineLdl190 || (ldl !== null && ldl >= 190));
 
     let category = '';
     let ldlThreshold = 160;
@@ -179,29 +194,33 @@
     let lifestyleNeeded = true;
 
     if (extreme) {
-      category = '極高風險 (Extreme)';
+      category = '極高風險（Extreme）';
       ldlThreshold = 55; ldlTarget = 55; nonHdlTarget = 85; lifestyleNeeded = false;
     } else if (veryHigh) {
-      category = '非常高風險 (Very High)';
+      category = '非常高風險（Very High）';
       ldlThreshold = 70; ldlTarget = 70; nonHdlTarget = 100; lifestyleNeeded = false;
     } else if (high) {
-      category = '高風險 (High)';
+      category = (!dm && !ckd && !cac && hasBaselineLdl190 && (ldl === null || ldl < 190))
+        ? '高風險（基線 LDL ≥ 190）'
+        : '高風險（High）';
       ldlThreshold = 100; ldlTarget = 100; nonHdlTarget = 130; lifestyleNeeded = false;
     } else if (rfCount >= 2) {
-      category = `中風險 (≥2項危險因子：${rfCount}項)`;
+      category = `中風險（${rfCount}項危險因子）`;
       ldlThreshold = 115; ldlTarget = 115; nonHdlTarget = 145; lifestyleNeeded = true;
     } else if (rfCount === 1) {
-      category = '低風險 (1項危險因子)';
+      category = '低風險（1項危險因子）';
       ldlThreshold = 130; ldlTarget = 130; nonHdlTarget = 160; lifestyleNeeded = true;
     } else {
-      category = '0項心血管危險因子';
+      category = '一般風險（0項危險因子）';
       ldlThreshold = 160; ldlTarget = 160; nonHdlTarget = null; lifestyleNeeded = true;
     }
 
     const eligible = ldl !== null && ldl >= ldlThreshold;
-    const passReason = eligible
-      ? `LDL-C (${ldl}) ≥ ${ldlThreshold} mg/dL 達標`
-      : `LDL-C (${ldl === null ? '--' : ldl}) 未達 ${ldlThreshold} mg/dL`;
+    const passReason = ldl === null
+      ? '尚無 LDL-C 檢驗值，可於下方輸入外院數值'
+      : eligible
+        ? `目前 LDL-C ${ldl} ≥ ${ldlThreshold} mg/dL，符合給付`
+        : `目前 LDL-C ${ldl} mg/dL，未達起始門檻 ${ldlThreshold}`;
 
     return {
       category,
@@ -236,7 +255,9 @@
       return {
         statusText: '符合 TG 給付 (≥500)',
         cls: 'eligible',
-        detail: 'TG ≥ 500 防範胰臟炎，藥物與非藥物可並行（後續目標 <200）。',
+        detail: hasCvdOrDm
+          ? 'TG ≥ 500 防範急性胰臟炎，藥物與非藥物可並行（健保目標 < 200）。'
+          : 'TG ≥ 500 防範急性胰臟炎，藥物與非藥物可並行（無 CVD 健保目標 < 500，臨床建議 < 200）。',
       };
     }
 
@@ -271,7 +292,7 @@
     };
   }
 
-  function evaluateContinuationTarget(lipid, newRes, oldRes) {
+  function evaluateContinuationTarget(lipid, newRes, oldRes, reviewCoronaryHistory) {
     const ldl = lipid.ldl;
     const tc = lipid.tc;
     const nonHdl = (tc !== null && lipid.hdl !== null) ? Number((tc - lipid.hdl).toFixed(1)) : null;
@@ -283,18 +304,56 @@
       t1Gap = Number((ldl - newRes.ldlTarget).toFixed(1));
     }
 
+    let t1NonHdlAtTarget = null;
+    let t1NonHdlGap = null;
+    if (nonHdl !== null && newRes.nonHdlTarget !== null && newRes.nonHdlTarget !== undefined) {
+      t1NonHdlAtTarget = nonHdl < newRes.nonHdlTarget;
+      t1NonHdlGap = Number((nonHdl - newRes.nonHdlTarget).toFixed(1));
+    }
+
     let t2AtTarget = null;
-    if (oldRes.tcTarget !== null && tc !== null && ldl !== null) {
-      t2AtTarget = ldl < oldRes.ldlTarget && tc < oldRes.tcTarget;
-    } else if (ldl !== null) {
-      t2AtTarget = ldl < oldRes.ldlTarget;
+    let t2BothAtTarget = null;
+    let t2LdlGap = null;
+    let t2TargetDesc = '';
+    if (reviewCoronaryHistory) {
+      t2TargetDesc = '表二專項目標 LDL < 70';
+      if (ldl !== null) {
+        t2AtTarget = ldl < 70;
+        t2LdlGap = Number((ldl - 70).toFixed(1));
+      }
+    } else if (oldRes.tcTarget === null) {
+      t2TargetDesc = `表二目標 LDL < ${oldRes.ldlTarget}`;
+      if (ldl !== null) {
+        t2AtTarget = ldl < oldRes.ldlTarget;
+        t2LdlGap = Number((ldl - oldRes.ldlTarget).toFixed(1));
+      }
+    } else {
+      t2TargetDesc = `表二目標 TC < ${oldRes.tcTarget} 或 LDL < ${oldRes.ldlTarget}`;
+      const ldlOk = ldl !== null ? ldl < oldRes.ldlTarget : null;
+      const tcOk = tc !== null ? tc < oldRes.tcTarget : null;
+      if (ldlOk !== null && tcOk !== null) {
+        t2AtTarget = ldlOk || tcOk;
+        t2BothAtTarget = ldlOk && tcOk;
+      } else if (ldlOk !== null) {
+        t2AtTarget = ldlOk;
+      } else if (tcOk !== null) {
+        t2AtTarget = tcOk;
+      }
+      if (ldl !== null) {
+        t2LdlGap = Number((ldl - oldRes.ldlTarget).toFixed(1));
+      }
     }
 
     return {
       t1AtTarget,
       t1Gap,
       nonHdl,
+      t1NonHdlAtTarget,
+      t1NonHdlGap,
       t2AtTarget,
+      t2BothAtTarget,
+      t2LdlGap,
+      t2TargetDesc,
     };
   }
 
@@ -309,10 +368,12 @@
     const oldRes = calculateOldCore({
       cad: Boolean(r.cad || r.acs || r.pci || r.mi1y || r.miRecurrent || r.multivesselCad),
       cvd: Boolean(r.cvd),
+      carotid: Boolean(r.carotid),
       pad: Boolean(r.pad),
       dm: Boolean(r.dm),
       age,
       gender,
+      menopause: Boolean(r.menopause),
       htn: Boolean(r.htn),
       smoker: Boolean(r.smoker),
       earlyCad: Boolean(r.earlyCad),
@@ -344,6 +405,7 @@
       earlyCad: Boolean(r.earlyCad),
       lowHdlChecked: Boolean(r.hdlTable1),
       metabolicSyndrome: Boolean(r.metabolicSyndrome),
+      hasBaselineLdl190: Boolean(state.hasBaselineLdl190),
       tc: lipid.tc,
       ldl: lipid.ldl,
       hdl: lipid.hdl,
@@ -351,23 +413,31 @@
     });
 
     const tgRes = evaluateTgCore(lipid.tg, lipid.tc, lipid.hdl, oldRes.hasAscvdOrDm);
-    const targetRes = evaluateContinuationTarget(lipid, newRes, oldRes);
+    const targetRes = evaluateContinuationTarget(lipid, newRes, oldRes, reviewCoronaryHistory);
 
     const dmContinuingEligible = Boolean(r.dm && state.isContinuingLipidRx);
     if (dmContinuingEligible) {
       const ldlInfo = lipid.ldl !== null ? `（目前 LDL-C ${lipid.ldl}）` : '';
       newRes.eligible = true;
-      newRes.passReason = `糖尿病續用者，給付標準一律符合${ldlInfo}`;
+      newRes.passReason = `糖尿病降膽固醇續用中，維持符合給付${ldlInfo}（外院起始者請於病歷註明續用原由）`;
       oldRes.eligible = true;
       oldRes.passReason = reviewCoronaryHistory
-        ? `糖尿病續用者，給付標準一律符合${ldlInfo}；另請核對冠脈病史`
-        : `糖尿病續用者，給付標準一律符合${ldlInfo}`;
+        ? `糖尿病降膽固醇續用中，維持符合給付${ldlInfo}；另請核對冠脈病史`
+        : `糖尿病降膽固醇續用中，維持符合給付${ldlInfo}（外院起始者請於病歷註明續用原由）`;
+    }
+
+    if (lipid.ldl === null) {
+      oldRes.coronaryReviewNote = '尚無 LDL-C 檢驗值，請核對表二專項（門檻 LDL ≥ 70）與診斷、處置及品項。';
+    } else if (lipid.ldl >= 70) {
+      oldRes.coronaryReviewNote = `目前 LDL-C ${lipid.ldl} ≥ 70（初判達表二專項門檻），請核對診斷、處置及品項。`;
+    } else {
+      oldRes.coronaryReviewNote = `目前 LDL-C ${lipid.ldl} < 70（未達表二專項起始門檻），請核對用藥前基準及品項。`;
     }
 
     const newPending = lipid.ldl === null;
     const oldPending = !oldRes.eligible && (lipid.ldl === null || (oldRes.tcThreshold !== null && lipid.tc === null));
-    const newStatus = newRes.eligible ? '符合給付' : newPending ? '資料待補' : '未達標準';
-    const oldStatus = dmContinuingEligible
+    let newStatus = newRes.eligible ? '符合給付' : newPending ? '資料待補' : '未達標準';
+    let oldStatus = dmContinuingEligible
       ? '符合給付'
       : reviewCoronaryHistory
         ? '需人工核對'
@@ -377,6 +447,36 @@
             ? '資料待補'
             : '未達標準';
 
+    const preRx = state.preRxStatus || null;
+    if (!dmContinuingEligible && state.isContinuingLipidRx && state.isPostRxLab) {
+      if (!newRes.eligible && !newPending) {
+        if (preRx && preRx.t1Eligible) {
+          newStatus = '續用符合';
+          newRes.continuingQualified = true;
+          newRes.passReason = `用藥前基準（${preRx.date} LDL ${preRx.ldl ?? '--'}）符合表一門檻；目前用藥後 LDL-C ${lipid.ldl}`;
+        } else {
+          newStatus = '續用追蹤';
+          newRes.continuingReview = true;
+          newRes.passReason = `降膽固醇續用中（目前 LDL-C ${lipid.ldl} < 起始門檻 ${newRes.ldlThreshold}）；本院查無達標用藥前基準，請核對外院起始血脂`;
+        }
+      }
+      if (!reviewCoronaryHistory && !oldRes.eligible && !oldPending) {
+        if (preRx && preRx.t2Eligible) {
+          oldStatus = '續用符合';
+          oldRes.continuingQualified = true;
+          oldRes.passReason = `用藥前基準（${preRx.date}）符合表二門檻；目前用藥後 LDL-C ${lipid.ldl ?? '--'}`;
+        } else {
+          oldStatus = '續用追蹤';
+          oldRes.continuingReview = true;
+          oldRes.passReason = '降膽固醇續用中（目前未達起始門檻）；本院查無達標用藥前基準，請核對外院起始血脂';
+        }
+      }
+    }
+
+    const smokerSelfPayWarning = Boolean(
+      r.smoker && ((!newRes.extreme && !newRes.veryHigh && !newRes.high) || !oldRes.hasAscvdOrDm)
+    );
+
     return {
       lipid,
       newRes,
@@ -385,6 +485,7 @@
       oldStatus,
       dmContinuingEligible,
       reviewCoronaryHistory: dmContinuingEligible ? false : reviewCoronaryHistory,
+      smokerSelfPayWarning,
       tgRes,
       targetRes,
       ageRisk: newRes.ageRisk,

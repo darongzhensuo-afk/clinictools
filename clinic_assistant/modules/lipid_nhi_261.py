@@ -48,18 +48,38 @@ HBA1C_RE = re.compile(r"^(?:HbA1c|A1c)$", re.I)
 EGFR_RE = re.compile(r"^eGFR(?:\(CKD-EPI\))?$", re.I)
 UACR_RE = re.compile(r"^Microalbumin/creatinine\(U\)$", re.I)
 FIBRATE_RE = re.compile(r"FENOFIB|GEMFIB|LIPANTHYL|TRICOR|FENOLIP|GEMNPID|GEMD|NILPID|GEMBIT", re.I)
+RESIN_RE = re.compile(r"QUESTRAN|CHOLESTYRAMINE|COLESEVELAM|COLESTIPOL", re.I)
 EZETIMIBE_RE = re.compile(r"EZETIM|EZETROL", re.I)
 COMBO_EZE_RE = re.compile(r"VYTORIN|ATOZET|ROSUZET|SIMA\+EZETIMIBE|AGITIN|SACURE|EZTA-SM|ZOLITON|CRETROL", re.I)
 
 
+def _dno_family_keys(codes: set[str]) -> set[tuple[str, str]]:
+    """Match NHI 10-char drug codes across legacy/renewed 2nd-char prefix (e.g. A049226100 <-> AC49226100)."""
+    return {(c[0], c[2:]) for c in codes if len(c) == 10}
+
+
+def _dno_in_table(dno: str, exact_set: set[str], family_set: set[tuple[str, str]]) -> bool:
+    if not dno:
+        return False
+    if dno in exact_set:
+        return True
+    return len(dno) == 10 and (dno[0], dno[2:]) in family_set
+
+
 @lru_cache(maxsize=1)
-def load_nhi_drug_tables() -> dict[str, set[str]]:
+def load_nhi_drug_tables() -> dict[str, set]:
     cfg_path = BASE_DIR / "config" / "nhi_261_drug_tables.json"
     data = json.loads(cfg_path.read_text(encoding="utf-8"))
+    t2 = {c.strip().upper() for c in data.get("table2_statin_dno", [])}
+    eze_3m = {c.strip().upper() for c in data.get("ezetimibe_3m_dno", [])}
+    cmb_3m = {c.strip().upper() for c in data.get("combo_3m_dno", [])}
     return {
-        "table2_statin": {c.strip().upper() for c in data.get("table2_statin_dno", [])},
-        "ezetimibe_3m": {c.strip().upper() for c in data.get("ezetimibe_3m_dno", [])},
-        "combo_3m": {c.strip().upper() for c in data.get("combo_3m_dno", [])},
+        "table2_statin": t2,
+        "table2_statin_fam": _dno_family_keys(t2),
+        "ezetimibe_3m": eze_3m,
+        "ezetimibe_3m_fam": _dno_family_keys(eze_3m),
+        "combo_3m": cmb_3m,
+        "combo_3m_fam": _dno_family_keys(cmb_3m),
     }
 
 
@@ -70,19 +90,22 @@ def classify_lipid_track(drug_info: dict) -> dict[str, str]:
     datc = (drug_info.get("datc") or "").strip().upper()
     text = f"{drug_info.get('kdrug', '')} {drug_info.get('desc1', '')} {drug_info.get('desc2', '')}"
 
-    if dno and dno in tables["table2_statin"]:
+    if _dno_in_table(dno, tables["table2_statin"], tables["table2_statin_fam"]):
         return {"track": "table2", "track_label": "表二・特定品項", "dno": dno}
 
     if datc.startswith("C10AB") or (FIBRATE_RE.search(text) and "PRAVA" not in text.upper()):
         return {"track": "tg", "track_label": "TG 給付表 (Fibrate)", "dno": dno}
 
+    if datc.startswith("C10AC") or RESIN_RE.search(text):
+        return {"track": "resin", "track_label": "膽酸結合樹脂 (2.6.1)", "dno": dno}
+
     if datc.startswith("C10BA") or COMBO_EZE_RE.search(text):
-        if dno and dno in tables["combo_3m"]:
+        if _dno_in_table(dno, tables["combo_3m"], tables["combo_3m_fam"]):
             return {"track": "combo_3m", "track_label": "2.6.3 複方 (需3個月)", "dno": dno}
         return {"track": "combo_6w", "track_label": "2.6.3 複方 (6-8週)", "dno": dno}
 
     if datc == "C10AX09" or (EZETIMIBE_RE.search(text) and not COMBO_EZE_RE.search(text)):
-        if dno and dno in tables["ezetimibe_3m"]:
+        if _dno_in_table(dno, tables["ezetimibe_3m"], tables["ezetimibe_3m_fam"]):
             return {"track": "ezetimibe_3m", "track_label": "2.6.2 Ezetimibe (需3個月)", "dno": dno}
         return {"track": "ezetimibe_6w", "track_label": "2.6.2 Ezetimibe (6-8週)", "dno": dno}
 
@@ -117,6 +140,7 @@ _KDRUG_CONF_TRANS = str.maketrans("OQIL|", "00111")
 _SHORT_TRACK_MAP = {
     "table1": "表一",
     "table2": "表二",
+    "resin": "樹脂",
     "ezetimibe_6w": "2.6.2",
     "ezetimibe_3m": "2.6.2(3m)",
     "combo_6w": "2.6.3",
@@ -409,6 +433,8 @@ def _extract_rx(rx_rows: list[dict], drugs_master: dict[str, dict], today: date)
         lipid_summary = {
             "status": "naive",
             "status_label": "未曾在本院用藥",
+            "chol_status": "naive",
+            "chol_status_label": "未曾用降膽固醇藥",
             "last_drug": None,
             "last_dno": None,
             "last_date": None,
@@ -422,6 +448,7 @@ def _extract_rx(rx_rows: list[dict], drugs_master: dict[str, dict], today: date)
             "statin_track_label": None,
             "first_roc": None,
             "first_dt": None,
+            "chol_first_dt": None,
             "days_since_last": None,
         }
     else:
@@ -430,18 +457,36 @@ def _extract_rx(rx_rows: list[dict], drugs_master: dict[str, dict], today: date)
         days = (today - latest["dt_obj"]).days
         is_cont = days <= CONTINUING_RX_DAYS
 
-        # Prefer the most recent cholesterol-lowering agent (non-TG) for statin Table 1/2 badge
-        chol_rx = [
-            x for x in lipid_rx
-            if x.get("track") not in ("tg", "unknown") and (today - x["dt_obj"]).days <= CONTINUING_RX_DAYS
-        ]
-        if not chol_rx:
-            chol_rx = [x for x in lipid_rx if x.get("track") != "tg"]
-        statin_ref = chol_rx[0] if chol_rx else latest
+        # Separate cholesterol-lowering drugs (statin / ezetimibe / combo / resin) from TG-only fibrates
+        chol_rx_all = [x for x in lipid_rx if x.get("track") not in ("tg", "unknown")]
+        if chol_rx_all:
+            chol_latest = chol_rx_all[0]
+            chol_earliest = chol_rx_all[-1]
+            chol_days = (today - chol_latest["dt_obj"]).days
+            chol_status = "continuing" if chol_days <= CONTINUING_RX_DAYS else "prior"
+            chol_first_dt = chol_earliest["dt_obj"]
+            statin_ref = chol_latest
+        else:
+            chol_status = "naive"
+            chol_first_dt = None
+            statin_ref = latest
+
+        chol_label_map = {
+            "continuing": "降膽固醇續用中",
+            "prior": "曾用降膽固醇藥",
+            "naive": "未曾用降膽固醇藥",
+        }
+        status_label = (
+            "續用中 (僅TG藥)"
+            if (is_cont and not chol_rx_all)
+            else ("續用中" if is_cont else "曾用藥")
+        )
 
         lipid_summary = {
             "status": "continuing" if is_cont else "prior",
-            "status_label": "續用中" if is_cont else "曾用藥",
+            "status_label": status_label,
+            "chol_status": chol_status,
+            "chol_status_label": chol_label_map[chol_status],
             "last_drug": latest["name"],
             "last_dno": latest["dno"],
             "last_date": latest["display_date"],
@@ -455,6 +500,7 @@ def _extract_rx(rx_rows: list[dict], drugs_master: dict[str, dict], today: date)
             "statin_track_label": statin_ref["track_label"],
             "first_roc": earliest["roc"],
             "first_dt": earliest["dt_obj"],
+            "chol_first_dt": chol_first_dt,
             "days_since_last": days,
         }
 
@@ -465,7 +511,7 @@ def _match_icd_category(code: str) -> list[str]:
     cats = []
     if code.startswith(("I10", "I11", "I12", "I13", "I15")):
         cats.append("htn")
-    if code.startswith(("E08", "E09", "E10", "E11", "E13", "250")):
+    if code.startswith(("E08", "E09", "E10", "E11", "E13", "E14", "250")):
         cats.append("dm_icd")
     if code.startswith("N18"):
         cats.append("ckd_icd")
@@ -473,13 +519,15 @@ def _match_icd_category(code: str) -> list[str]:
         cats.append("dialysis")
     if code.startswith(("I20", "I24", "I25")):
         cats.append("cad")
-    if code.startswith(("I21", "I22")):
+    if code.startswith(("I200", "I21", "I22")):
         cats.append("acs")
+    if code.startswith(("Z951", "Z955", "Z9861")):
+        cats.append("pci")
     if code.startswith(("I63", "I66", "I693", "G45")):
         cats.append("cvd")
     if code.startswith("I652"):
         cats.append("carotid")
-    if code.startswith(("I702", "I739")):
+    if code.startswith(("I702", "I709", "I739", "E1151", "E1152")):
         cats.append("pad")
     return cats
 
@@ -532,38 +580,56 @@ def _extract_diagnoses(dx_m: list[dict], dx_e: list[dict], today: date) -> dict:
 
 
 def _evaluate_ckd(dx_hits: dict, extra: dict) -> tuple[bool, list[str], str | None, bool]:
+    dialysis_warning = "dialysis" in dx_hits
+    if dialysis_warning:
+        # Per NHI 2.6.1 Table 1, CKD high-risk applies strictly to pre-dialysis CKD.
+        return False, [], None, True
+
     evidence = []
     if "ckd_icd" in dx_hits:
         h = dx_hits["ckd_icd"]
         evidence.append(f"診斷 {h['code']} ({h['display_date']})")
 
-    abn_egfr = [(dt, roc, val) for dt, roc, val in extra["egfr_all"] if val < 60.0]
-    abn_uacr = [(dt, roc, val) for dt, roc, val in extra["uacr_all"] if val >= 30.0]
-    abn_all = sorted(abn_egfr + abn_uacr, key=lambda x: x[0])
+    def _check_marker(series: list[tuple], pred) -> tuple[bool, bool, tuple | None, bool, tuple | None]:
+        """Return (persistent, recovered, latest_abn, has_short_span_abn, latest_short_abn)."""
+        abn = [x for x in series if pred(x[2])]
+        if not abn:
+            return False, False, None, False, None
+        if len(abn) >= 2:
+            span_days = (abn[0][0] - abn[-1][0]).days
+            if span_days >= CKD_PERSIST_DAYS:
+                if pred(series[0][2]):
+                    return True, False, abn[0], False, None
+                return False, True, abn[0], False, None
+            return False, False, None, True, abn[0]
+        return False, False, None, True, abn[0]
 
-    lab_persistent = False
+    egfr_persist, egfr_recov, egfr_latest, egfr_short, egfr_short_row = _check_marker(
+        extra["egfr_all"], lambda v: v < 60.0
+    )
+    uacr_persist, uacr_recov, uacr_latest, uacr_short, uacr_short_row = _check_marker(
+        extra["uacr_all"], lambda v: v >= 30.0
+    )
+
+    lab_persistent = egfr_persist or uacr_persist
     ckd_hint = None
-    if len(abn_all) >= 2:
-        span_days = (abn_all[-1][0] - abn_all[0][0]).days
-        if span_days >= CKD_PERSIST_DAYS:
-            lab_persistent = True
-            if abn_egfr:
-                latest_e = abn_egfr[0]
-                evidence.append(f"eGFR {latest_e[2]:g} ({format_roc_date(latest_e[1])}, 持續≥3月)")
-            elif abn_uacr:
-                latest_u = abn_uacr[0]
-                evidence.append(f"UACR {latest_u[2]:g} ({format_roc_date(latest_u[1])}, 持續≥3月)")
-        else:
-            latest_a = abn_all[-1]
-            ckd_hint = f"曾有異常腎功/蛋白尿 ({format_roc_date(latest_a[1])})，跨距未滿3個月請確認"
-    elif len(abn_all) == 1 and "ckd_icd" not in dx_hits:
-        dt, roc, val = abn_all[0]
-        kind = "eGFR" if abn_egfr else "UACR"
-        ckd_hint = f"單次 {kind} {val:g} ({format_roc_date(roc)})，尚未滿兩次間隔≥3個月"
+    if egfr_persist and egfr_latest:
+        evidence.append(f"eGFR {egfr_latest[2]:g} ({format_roc_date(egfr_latest[1])}, 持續≥3月)")
+    elif uacr_persist and uacr_latest:
+        evidence.append(f"UACR {uacr_latest[2]:g} ({format_roc_date(uacr_latest[1])}, 持續≥3月)")
+    elif "ckd_icd" not in dx_hits:
+        if egfr_recov or uacr_recov:
+            ckd_hint = "曾有持續異常腎功/蛋白尿，但最新數值已回復正常，請確認是否仍屬 CKD"
+        elif egfr_short or uacr_short:
+            if egfr_short_row:
+                _, roc, val = egfr_short_row
+                ckd_hint = f"曾有異常 eGFR {val:g} ({format_roc_date(roc)})，尚無間隔≥3個月且持續異常紀錄"
+            elif uacr_short_row:
+                _, roc, val = uacr_short_row
+                ckd_hint = f"曾有異常 UACR {val:g} ({format_roc_date(roc)})，尚無間隔≥3個月且持續異常紀錄"
 
-    dialysis_warning = "dialysis" in dx_hits
     checked = ("ckd_icd" in dx_hits) or lab_persistent
-    return checked, evidence, ckd_hint, dialysis_warning
+    return checked, evidence, ckd_hint, False
 
 
 class LipidNhi261Module:
@@ -576,11 +642,11 @@ class LipidNhi261Module:
         rx_info = _extract_rx(ctx["rx"], ctx["drugs_master"], today)
         dx_hits = _extract_diagnoses(ctx["dx_m"], ctx["dx_e"], today)
 
-        first_rx_dt = rx_info["lipid"].get("first_dt")
-        if first_rx_dt:
+        first_chol_dt = rx_info["lipid"].get("chol_first_dt")
+        if first_chol_dt:
             for item in lipid_series:
                 dt_obj = parse_roc_date(item["roc"])
-                if dt_obj and dt_obj < first_rx_dt:
+                if dt_obj and dt_obj < first_chol_dt:
                     item["is_pre_rx"] = True
 
         cur_3h = ctx.get("current_three_highs") or {}
@@ -625,7 +691,11 @@ class LipidNhi261Module:
                 "checked": "acs" in dx_hits,
                 "evidence": [f"診斷 {dx_hits['acs']['code']} ({dx_hits['acs']['display_date']})"] if "acs" in dx_hits else [],
             },
-            "mi_1y": {
+            "pci": {
+                "checked": "pci" in dx_hits,
+                "evidence": [f"診斷 {dx_hits['pci']['code']} ({dx_hits['pci']['display_date']})"] if "pci" in dx_hits else [],
+            },
+            "mi1y": {
                 "checked": dx_hits.get("mi_1y_hit") is not None,
                 "evidence": [f"近期MI {dx_hits['mi_1y_hit']['code']} ({dx_hits['mi_1y_hit']['display_date']})"]
                 if dx_hits.get("mi_1y_hit")
@@ -645,7 +715,7 @@ class LipidNhi261Module:
             },
         }
 
-        rx_out = {k: v for k, v in rx_info["lipid"].items() if k != "first_dt"}
+        rx_out = {k: v for k, v in rx_info["lipid"].items() if k not in ("first_dt", "chol_first_dt")}
         return {
             "module_id": self.module_id,
             "title": self.title,

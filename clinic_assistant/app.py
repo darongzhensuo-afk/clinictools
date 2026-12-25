@@ -22,6 +22,7 @@ if str(BASE_DIR) not in sys.path:
 
 from core.config import POLL_INTERVAL_SEC, UI_DIR, resolve_visw_dir  # noqa: E402
 from core.dbf_store import DbfStore  # noqa: E402
+from core.hotkey import GlobalHotkeyManager, MOD_ALT, MOD_NOREPEAT, VK_SPACE  # noqa: E402
 from core.patient_context import build_patient_context, empty_three_highs  # noqa: E402
 from core.toast_bubble import ToastBubbleManager  # noqa: E402
 from core.wht_tracker import WhtTracker, ensure_dpi_aware  # noqa: E402
@@ -29,11 +30,8 @@ from modules import get_registered_modules  # noqa: E402
 
 WINDOW_TITLE = "門診助手"
 ICON_PATH = UI_DIR / "robot.ico"
-EXPANDED_SIZE = (420, 680)
-DEFAULT_COLLAPSED_WIDTH = 320
-MIN_COLLAPSED_WIDTH = 160
-MAX_COLLAPSED_WIDTH = 720
-EDGE_MARGIN = 12
+EXPANDED_WIDTH = 540
+EDGE_MARGIN = 8
 UI_PREFS_PATH = BASE_DIR / "config" / "ui_prefs.json"
 
 REASON_ZH = {
@@ -61,6 +59,15 @@ def get_work_area() -> tuple[int, int, int, int]:
 
 def get_monitor_rect() -> tuple[int, int, int, int]:
     return get_monitor_info().get("Monitor", (0, 0, 1920, 1080))
+
+
+def get_expanded_size(wa: tuple[int, int, int, int] | None = None) -> tuple[int, int]:
+    wl, wt, wr, wb = wa or get_work_area()
+    work_w = max(360, wr - wl)
+    work_h = max(480, wb - wt)
+    w = min(EXPANDED_WIDTH, max(420, work_w - EDGE_MARGIN * 2))
+    h = work_h
+    return w, h
 
 
 def _clamp_rect(
@@ -97,19 +104,6 @@ def _clamp_fully_inside(
     return nx, ny
 
 
-def get_taskbar_height() -> int:
-    try:
-        tb = win32gui.FindWindow("Shell_TrayWnd", None)
-        if tb:
-            _, top, _, bottom = win32gui.GetWindowRect(tb)
-            h = bottom - top
-            if 28 <= h <= 64:
-                return h
-    except Exception:
-        pass
-    return 40
-
-
 class JsApi:
     """Clean JS bridge without exposing internal webview.Window references."""
 
@@ -119,20 +113,14 @@ class JsApi:
     def get_initial_state(self):
         return self._ctrl.get_initial_state()
 
-    def set_collapsed(self, collapsed: bool):
-        self._ctrl.set_collapsed(collapsed, from_user=True, sync_js=False)
+    def minimize_to_tray(self):
+        self._ctrl.minimize_to_tray(from_user=True)
 
-    def toggle_collapse(self):
-        self._ctrl.toggle_collapse()
+    def toggle_visibility(self):
+        self._ctrl.toggle_visibility(from_user=True)
 
     def begin_drag(self):
         self._ctrl.begin_drag()
-
-    def begin_resize(self, side: str):
-        self._ctrl.begin_resize(side)
-
-    def minimize_to_tray(self):
-        self._ctrl.minimize_to_tray()
 
     def show_context_menu(self):
         self._ctrl.show_context_menu()
@@ -158,30 +146,29 @@ class ClinicAssistantController:
         self._stop_event = threading.Event()
         self._loaded_event = threading.Event()
         self._state_lock = threading.Lock()
+        self._visibility_lock = threading.Lock()
         self._current_payload: dict = {
             "status": "no_chart",
             "reason": "initializing",
             "reason_zh": "正在偵測展望門診視窗...",
         }
-        self._is_collapsed = True
-        self._in_tray = False
+        self._in_tray = True
         self.window: webview.Window | None = None
         self._last_eval_key = None
         self._hwnd: int | None = None
         self._interact_token = 0
         self._interact_lock = threading.Lock()
-        self._pill_width = DEFAULT_COLLAPSED_WIDTH
-        self._pill_pos: tuple[int, int] | None = None
         self._card_pos: tuple[int, int] | None = None
         self._notify_icon = None
         self._tray_menu = None
+        self._tray_toggle_item = None
         self._tray_icon_obj = None
         self._window_menu = None
-        self._window_menu_toggle_item = None
         self._menu_font = None
         self._tray_lock = threading.Lock()
         self._tray_tooltip = "門診助手｜候診待機"
         self._toast: ToastBubbleManager | None = None
+        self._hotkey: GlobalHotkeyManager | None = None
         self._cached_ctx_key = None
         self._cached_base_payload: dict | None = None
         self._last_toast_cid: str | None = None
@@ -355,14 +342,14 @@ class ClinicAssistantController:
         is_new = cid != self._last_toast_cid
         unsaved = payload.get("unsaved_statins") or []
         statin_sig = tuple((s.get("kdrug", ""), s.get("track", "")) for s in unsaved)
-        bottom_offset = (get_taskbar_height() + 14) if (not self._in_tray and self._is_collapsed) else 14
+        bottom_offset = 14
 
         if unsaved and (is_new or statin_sig != self._last_toast_statin_sig):
             title, body, accent = self._build_unsaved_statin_toast(payload)
             self._toast.show(title, body, duration_ms=5000, accent=accent, bottom_offset=bottom_offset)
         elif is_new and self._in_tray:
             title, body, accent = self._build_new_patient_toast(payload)
-            self._toast.show(title, body, duration_ms=5000, accent=accent, bottom_offset=14)
+            self._toast.show(title, body, duration_ms=5000, accent=accent, bottom_offset=bottom_offset)
 
         self._last_toast_cid = cid
         self._last_toast_statin_sig = statin_sig
@@ -442,18 +429,11 @@ class ClinicAssistantController:
             return
         if not isinstance(data, dict):
             return
-        w = data.get("pill_width")
-        if isinstance(w, (int, float)):
-            self._pill_width = max(MIN_COLLAPSED_WIDTH, min(MAX_COLLAPSED_WIDTH, int(w)))
-        mr = get_monitor_rect()
-        tb_h = get_taskbar_height()
-        pp = data.get("pill_pos")
-        if isinstance(pp, list) and len(pp) == 2 and all(isinstance(v, (int, float)) for v in pp):
-            self._pill_pos = _clamp_fully_inside(int(pp[0]), int(pp[1]), self._pill_width, tb_h, mr)
         cp = data.get("card_pos")
         if isinstance(cp, list) and len(cp) == 2 and all(isinstance(v, (int, float)) for v in cp):
             wa = get_work_area()
-            self._card_pos = _clamp_fully_inside(int(cp[0]), int(cp[1]), EXPANDED_SIZE[0], EXPANDED_SIZE[1], wa)
+            w, h = get_expanded_size(wa)
+            self._card_pos = _clamp_fully_inside(int(cp[0]), int(cp[1]), w, h, wa)
 
     def _save_ui_prefs(self):
         if self.smoke_test:
@@ -461,56 +441,21 @@ class ClinicAssistantController:
         try:
             UI_PREFS_PATH.parent.mkdir(parents=True, exist_ok=True)
             data = {
-                "pill_width": int(self._pill_width),
-                "pill_pos": list(self._pill_pos) if self._pill_pos is not None else None,
                 "card_pos": list(self._card_pos) if self._card_pos is not None else None,
             }
             UI_PREFS_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception:
             pass
 
-    def _set_window_rect(self, x: int, y: int, w: int, h: int):
-        hwnd = self._get_hwnd()
-        if hwnd:
-            try:
-                win32gui.SetWindowPos(
-                    hwnd,
-                    win32con.HWND_TOPMOST,
-                    int(x),
-                    int(y),
-                    int(w),
-                    int(h),
-                    win32con.SWP_NOACTIVATE,
-                )
-                return
-            except Exception:
-                pass
-        if self.window is not None:
-            try:
-                self.window.resize(int(w), int(h))
-                self.window.move(int(x), int(y))
-            except Exception:
-                pass
-
-    def _compute_target_rect(self, collapsed: bool) -> tuple[int, int, int, int]:
-        tb_h = get_taskbar_height()
-        w, h = (self._pill_width, tb_h) if collapsed else EXPANDED_SIZE
+    def _compute_card_rect(self) -> tuple[int, int, int, int]:
         wa = get_work_area()
-        _, _, wr, wb = wa
-
-        if collapsed:
-            mr = get_monitor_rect()
-            if self._pill_pos is not None:
-                x, y = _clamp_fully_inside(self._pill_pos[0], self._pill_pos[1], w, h, mr)
-            else:
-                x = max(0, wr - w - 8)
-                y = max(0, wb - h - 4)
+        wl, wt, wr, _ = wa
+        w, h = get_expanded_size(wa)
+        if self._card_pos is not None:
+            x, y = _clamp_fully_inside(self._card_pos[0], self._card_pos[1], w, h, wa)
         else:
-            if self._card_pos is not None:
-                x, y = _clamp_fully_inside(self._card_pos[0], self._card_pos[1], w, h, wa)
-            else:
-                x = max(0, wr - w - EDGE_MARGIN)
-                y = max(0, wb - h - EDGE_MARGIN)
+            x = max(wl, wr - w - EDGE_MARGIN)
+            y = wt
         return x, y, w, h
 
     def _get_winforms_form(self):
@@ -584,13 +529,9 @@ class ClinicAssistantController:
 
                 menu = WinForms.ContextMenuStrip()
                 menu.Font = self._menu_font
-                item_pill = menu.Items.Add("顯示小卡")
-                item_pill.Click += lambda _s, _e: threading.Thread(
-                    target=self.restore_from_tray, args=(True,), daemon=True
-                ).start()
-                item_card = menu.Items.Add("展開完整卡片")
-                item_card.Click += lambda _s, _e: threading.Thread(
-                    target=self.restore_from_tray, args=(False,), daemon=True
+                item_toggle = menu.Items.Add("展開卡片 (Alt+Space)")
+                item_toggle.Click += lambda _s, _e: threading.Thread(
+                    target=self.toggle_visibility, kwargs={"from_user": True}, daemon=True
                 ).start()
                 menu.Items.Add(WinForms.ToolStripSeparator())
                 item_exit = menu.Items.Add("結束程式")
@@ -598,10 +539,20 @@ class ClinicAssistantController:
                     target=self.close_app, daemon=True
                 ).start()
 
+                def _on_menu_opening(_sender, _args):
+                    try:
+                        item_toggle.Text = (
+                            "展開卡片 (Alt+Space)" if self._in_tray else "收起至系統列 (Alt+Space)"
+                        )
+                    except Exception:
+                        pass
+
+                menu.Opening += _on_menu_opening
+
                 def _on_mouse_click(_sender, args):
                     if args.Button == WinForms.MouseButtons.Left:
                         threading.Thread(
-                            target=self.restore_from_tray, args=(True,), daemon=True
+                            target=self.toggle_visibility, kwargs={"from_user": True}, daemon=True
                         ).start()
 
                 ni.MouseClick += _on_mouse_click
@@ -611,12 +562,25 @@ class ClinicAssistantController:
                 with self._tray_lock:
                     self._notify_icon = ni
                     self._tray_menu = menu
+                    self._tray_toggle_item = item_toggle
                 created[0] = True
             except Exception:
                 pass
 
         self._run_on_ui(_create, sync=True)
         return created[0]
+
+    def _init_hotkey(self) -> bool:
+        if self._hotkey is not None and self._hotkey.registered:
+            return True
+        hk = GlobalHotkeyManager(
+            MOD_ALT | MOD_NOREPEAT,
+            VK_SPACE,
+            on_trigger=lambda: self.toggle_visibility(from_user=True),
+        )
+        ok = hk.start()
+        self._hotkey = hk
+        return ok
 
     def update_tray_tooltip(self, summary: str):
         text = self._format_tray_text(summary)
@@ -637,7 +601,7 @@ class ClinicAssistantController:
         self._run_on_ui(_apply, sync=False)
 
     def show_context_menu(self) -> bool:
-        """Show a native WinForms right-click menu at cursor (never clipped by 48px pill bounds)."""
+        """Show a native WinForms right-click menu at cursor."""
         shown = [False]
 
         def _show():
@@ -658,12 +622,7 @@ class ClinicAssistantController:
                 if self._window_menu is None or getattr(self._window_menu, "IsDisposed", False):
                     menu = WinForms.ContextMenuStrip()
                     menu.Font = self._menu_font
-                    item_toggle = menu.Items.Add("展開完整卡片")
-                    item_toggle.Click += lambda _s, _e: threading.Thread(
-                        target=lambda: self.set_collapsed(not self._is_collapsed, from_user=True, sync_js=True),
-                        daemon=True,
-                    ).start()
-                    item_tray = menu.Items.Add("縮小至系統列")
+                    item_tray = menu.Items.Add("收起至系統列 (Alt+Space)")
                     item_tray.Click += lambda _s, _e: threading.Thread(
                         target=self.minimize_to_tray, kwargs={"from_user": True}, daemon=True
                     ).start()
@@ -673,10 +632,6 @@ class ClinicAssistantController:
                         target=self.close_app, daemon=True
                     ).start()
                     self._window_menu = menu
-                    self._window_menu_toggle_item = item_toggle
-
-                if self._window_menu_toggle_item is not None:
-                    self._window_menu_toggle_item.Text = "展開完整卡片" if self._is_collapsed else "收折為小卡"
 
                 pt = form.PointToClient(WinForms.Cursor.Position)
                 self._window_menu.Show(form, pt)
@@ -688,6 +643,13 @@ class ClinicAssistantController:
         return shown[0]
 
     def _dispose_tray(self):
+        hk = self._hotkey
+        self._hotkey = None
+        if hk is not None:
+            try:
+                hk.stop()
+            except Exception:
+                pass
         if self._toast is not None:
             try:
                 self._toast.dispose()
@@ -701,9 +663,9 @@ class ClinicAssistantController:
             menu_font = self._menu_font
             self._notify_icon = None
             self._tray_menu = None
+            self._tray_toggle_item = None
             self._tray_icon_obj = None
             self._window_menu = None
-            self._window_menu_toggle_item = None
             self._menu_font = None
         if ni is None and menu is None and icon_obj is None and win_menu is None and menu_font is None:
             return
@@ -726,119 +688,85 @@ class ClinicAssistantController:
             _cleanup()
 
     def minimize_to_tray(self, from_user: bool = True):
-        if from_user:
-            self._auto_expand_origin = None
-            self._auto_expanded_token = None
-            if self._active_session_token:
-                self._user_dismissed_token = self._active_session_token
-        with self._interact_lock:
-            self._interact_token += 1
-        if self.window is not None:
-            hwnd = self._get_hwnd()
-            if hwnd and win32gui.IsWindowVisible(hwnd):
-                try:
-                    l, t, _, _ = win32gui.GetWindowRect(hwnd)
-                    if self._is_collapsed:
-                        self._pill_pos = (l, t)
-                    else:
+        with self._visibility_lock:
+            if from_user:
+                self._auto_expand_origin = None
+                self._auto_expanded_token = None
+                if self._active_session_token:
+                    self._user_dismissed_token = self._active_session_token
+            with self._interact_lock:
+                self._interact_token += 1
+            if self.window is not None:
+                hwnd = self._get_hwnd()
+                if hwnd and win32gui.IsWindowVisible(hwnd):
+                    try:
+                        l, t, _, _ = win32gui.GetWindowRect(hwnd)
                         self._card_pos = (l, t)
-                    self._save_ui_prefs()
-                except Exception:
-                    pass
-        self._in_tray = True
-        if self.window is not None:
-            try:
-                self.window.hide()
-            except Exception:
-                pass
+                        self._save_ui_prefs()
+                    except Exception:
+                        pass
+            self._in_tray = True
+            if self.window is not None:
+                hwnd = self._get_hwnd()
+                form = self._get_winforms_form()
 
-    def restore_from_tray(self, collapsed: bool = True, from_user: bool = True, no_activate: bool = True):
-        if from_user:
-            self._auto_expand_origin = None
-            self._auto_expanded_token = None
-        with self._interact_lock:
-            self._interact_token += 1
-        collapsed = bool(collapsed)
-        self._in_tray = False
-        self._is_collapsed = collapsed
-        if self.window is None:
-            return
-        x, y, w, h = self._compute_target_rect(collapsed)
-        try:
-            self.window.evaluate_js(
-                f"window.onSyncCollapsedState && window.onSyncCollapsedState({'true' if collapsed else 'false'});"
-            )
-        except Exception:
-            pass
-        hwnd = self._get_hwnd() if no_activate else None
-        if no_activate and hwnd:
-            def _show_no_activate():
-                try:
-                    ctypes.windll.user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
-                    win32gui.SetWindowPos(
-                        hwnd,
-                        win32con.HWND_TOPMOST,
-                        int(x),
-                        int(y),
-                        int(w),
-                        int(h),
-                        win32con.SWP_NOACTIVATE | win32con.SWP_SHOWWINDOW,
-                    )
-                except Exception:
-                    pass
+                def _hide_both():
+                    try:
+                        if hwnd:
+                            ctypes.windll.user32.ShowWindow(hwnd, win32con.SW_HIDE)
+                    except Exception:
+                        pass
+                    try:
+                        if form is not None and not getattr(form, "IsDisposed", False):
+                            form.Hide()
+                    except Exception:
+                        pass
 
-            if not self._run_on_ui(_show_no_activate, sync=True):
-                _show_no_activate()
-        else:
-            try:
-                self.window.show()
-            except Exception:
-                pass
-            self._set_window_rect(x, y, w, h)
-        self._save_ui_prefs()
+                if not self._run_on_ui(_hide_both, sync=True):
+                    _hide_both()
 
-    def set_collapsed(self, collapsed: bool, from_user: bool = True, sync_js: bool = True):
-        collapsed = bool(collapsed)
-        if from_user:
-            self._auto_expand_origin = None
-            self._auto_expanded_token = None
-            if collapsed and self._active_session_token:
-                self._user_dismissed_token = self._active_session_token
-        if collapsed == self._is_collapsed:
-            return
-        with self._interact_lock:
-            self._interact_token += 1
+    def restore_from_tray(self, from_user: bool = True, no_activate: bool = True):
+        with self._visibility_lock:
+            if from_user:
+                self._auto_expand_origin = None
+                self._auto_expanded_token = None
+            with self._interact_lock:
+                self._interact_token += 1
+            self._in_tray = False
+            if self._toast is not None:
+                self._toast.hide(immediate=True)
+            if self.window is None:
+                return
+            x, y, w, h = self._compute_card_rect()
+            hwnd = self._get_hwnd()
+            if hwnd:
+                flags = win32con.SWP_SHOWWINDOW | (win32con.SWP_NOACTIVATE if no_activate else 0)
+                sw_cmd = 4 if no_activate else win32con.SW_SHOW
 
+                def _show_win():
+                    try:
+                        ctypes.windll.user32.ShowWindow(hwnd, sw_cmd)
+                        win32gui.SetWindowPos(
+                            hwnd,
+                            win32con.HWND_TOPMOST,
+                            int(x),
+                            int(y),
+                            int(w),
+                            int(h),
+                            flags,
+                        )
+                    except Exception:
+                        pass
+
+                if not self._run_on_ui(_show_win, sync=True):
+                    _show_win()
+            self._save_ui_prefs()
+
+    def toggle_visibility(self, from_user: bool = True):
         if self._in_tray:
-            self._is_collapsed = collapsed
-            return
-
-        if self.window is None:
-            self._is_collapsed = collapsed
-            return
-
-        hwnd = self._get_hwnd()
-        if hwnd and win32gui.IsWindowVisible(hwnd):
-            try:
-                l, t, _, _ = win32gui.GetWindowRect(hwnd)
-                if self._is_collapsed:
-                    self._pill_pos = (l, t)
-                else:
-                    self._card_pos = (l, t)
-            except Exception:
-                pass
-
-        self._is_collapsed = collapsed
-        if sync_js:
-            try:
-                self.window.evaluate_js(
-                    f"window.onSyncCollapsedState && window.onSyncCollapsedState({'true' if collapsed else 'false'});"
-                )
-            except Exception:
-                pass
-        x, y, w, h = self._compute_target_rect(collapsed)
-        self._set_window_rect(x, y, w, h)
-        self._save_ui_prefs()
+            self.restore_from_tray(from_user=from_user, no_activate=True)
+        else:
+            self.minimize_to_tray(from_user=from_user)
 
     def _sync_auto_window_state(self, payload: dict):
         """Single-authority auto-expand / auto-return state machine for current-visit 三高."""
@@ -846,12 +774,9 @@ class ClinicAssistantController:
             self._active_session_token = None
             self._user_dismissed_token = None
             self._auto_expanded_token = None
-            origin = self._auto_expand_origin
             self._auto_expand_origin = None
-            if origin == "tray":
+            if not self._in_tray:
                 self.minimize_to_tray(from_user=False)
-            elif not self._in_tray and not self._is_collapsed:
-                self.set_collapsed(True, from_user=False)
             return
 
         token = payload.get("session_token")
@@ -867,42 +792,16 @@ class ClinicAssistantController:
                 if self._in_tray:
                     self._auto_expand_origin = "tray"
                     self._auto_expanded_token = token
-                    if self._toast is not None:
-                        self._toast.hide(immediate=True)
-                    self.restore_from_tray(collapsed=False, from_user=False, no_activate=True)
-                elif self._is_collapsed:
-                    self._auto_expand_origin = "pill"
-                    self._auto_expanded_token = token
-                    self.set_collapsed(False, from_user=False)
-                elif self._auto_expand_origin in ("pill", "tray"):
+                    self.restore_from_tray(from_user=False, no_activate=True)
+                elif self._auto_expand_origin == "tray":
                     self._auto_expanded_token = token
             return
 
         # Never collapse mid-visit on the same patient; only auto-return when switching to another non-三高 patient
-        if self._auto_expand_origin is not None and token != self._auto_expanded_token:
-            origin = self._auto_expand_origin
+        if self._auto_expand_origin == "tray" and token != self._auto_expanded_token:
             self._auto_expand_origin = None
             self._auto_expanded_token = None
-            if origin == "tray":
-                self.minimize_to_tray(from_user=False)
-            elif origin == "pill" and not self._in_tray and not self._is_collapsed:
-                self.set_collapsed(True, from_user=False)
-
-    def set_pill_width(self, width: int):
-        new_w = max(MIN_COLLAPSED_WIDTH, min(MAX_COLLAPSED_WIDTH, int(width)))
-        self._pill_width = new_w
-        if self._is_collapsed:
-            hwnd = self._get_hwnd()
-            if hwnd:
-                try:
-                    l, t, r, b = win32gui.GetWindowRect(hwnd)
-                    mr = get_monitor_rect()
-                    x, y = _clamp_fully_inside(l, t, new_w, b - t, mr)
-                    self._set_window_rect(x, y, new_w, b - t)
-                    self._pill_pos = (x, y)
-                except Exception:
-                    pass
-        self._save_ui_prefs()
+            self.minimize_to_tray(from_user=False)
 
     def begin_drag(self):
         hwnd = self._get_hwnd()
@@ -956,87 +855,12 @@ class ClinicAssistantController:
 
             try:
                 l, t, _, _ = win32gui.GetWindowRect(hwnd)
-                if self._is_collapsed:
-                    self._pill_pos = (l, t)
-                else:
-                    self._card_pos = (l, t)
+                self._card_pos = (l, t)
                 self._save_ui_prefs()
             except Exception:
                 pass
 
         threading.Thread(target=_drag_worker, daemon=True).start()
-
-    def begin_resize(self, side: str):
-        if side not in ("left", "right") or not self._is_collapsed:
-            return
-        hwnd = self._get_hwnd()
-        if not hwnd:
-            return
-        with self._interact_lock:
-            self._interact_token += 1
-            token = self._interact_token
-
-        def _resize_worker():
-            if not (win32api.GetAsyncKeyState(win32con.VK_LBUTTON) & 0x8000):
-                return
-            try:
-                start_cx, _ = win32api.GetCursorPos()
-                start_l, start_t, start_r, start_b = win32gui.GetWindowRect(hwnd)
-            except Exception:
-                return
-            start_w = start_r - start_l
-            start_h = start_b - start_t
-            ml, _, mr, _ = get_monitor_rect()
-            last_xw = (start_l, start_w)
-
-            while not self._stop_event.is_set():
-                with self._interact_lock:
-                    if token != self._interact_token:
-                        break
-                if not (win32api.GetAsyncKeyState(win32con.VK_LBUTTON) & 0x8000):
-                    break
-                try:
-                    cx, _ = win32api.GetCursorPos()
-                except Exception:
-                    break
-                dx = cx - start_cx
-                if side == "right":
-                    max_w = max(MIN_COLLAPSED_WIDTH, min(MAX_COLLAPSED_WIDTH, mr - start_l))
-                    new_w = max(MIN_COLLAPSED_WIDTH, min(max_w, start_w + dx))
-                    new_x = start_l
-                else:
-                    max_w = max(MIN_COLLAPSED_WIDTH, min(MAX_COLLAPSED_WIDTH, start_r - ml))
-                    new_w = max(MIN_COLLAPSED_WIDTH, min(max_w, start_w - dx))
-                    new_x = start_r - new_w
-
-                if (new_x, new_w) != last_xw:
-                    try:
-                        win32gui.SetWindowPos(
-                            hwnd,
-                            0,
-                            int(new_x),
-                            int(start_t),
-                            int(new_w),
-                            int(start_h),
-                            win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE,
-                        )
-                        last_xw = (new_x, new_w)
-                    except Exception:
-                        break
-                time.sleep(0.008)
-
-            try:
-                l, t, r, _ = win32gui.GetWindowRect(hwnd)
-                self._pill_width = max(MIN_COLLAPSED_WIDTH, min(MAX_COLLAPSED_WIDTH, r - l))
-                self._pill_pos = (l, t)
-                self._save_ui_prefs()
-            except Exception:
-                pass
-
-        threading.Thread(target=_resize_worker, daemon=True).start()
-
-    def toggle_collapse(self):
-        self.set_collapsed(not self._is_collapsed)
 
     def copy_text(self, text: str) -> bool:
         if not isinstance(text, str) or not text:
@@ -1073,156 +897,152 @@ class ClinicAssistantController:
 
     def on_loaded(self):
         self._loaded_event.set()
-        x, y, w, h = self._compute_target_rect(self._is_collapsed)
-        self._set_window_rect(x, y, w, h)
         tray_ready = self._init_tray()
         if self._toast is None:
             self._toast = ToastBubbleManager(
                 self._run_on_ui,
-                on_click=lambda: self.restore_from_tray(collapsed=False),
+                on_click=lambda: self.restore_from_tray(from_user=True, no_activate=True),
             )
-        if self.smoke_test:
-            def _verify_and_close():
-                time.sleep(0.5)
-                try:
-                    ok = self.window.evaluate_js(
-                        "Boolean(window.LipidRules && typeof window.LipidRules.evaluateAll === 'function' "
-                        "&& window.Sglt2iRules && typeof window.Sglt2iRules.evaluateAll === 'function' "
-                        "&& window.LabFormatter && typeof window.LabFormatter.formatTrendTable === 'function' "
-                        "&& typeof window.onClinicStateUpdate === 'function' "
-                        "&& typeof window.onSyncCollapsedState === 'function' "
-                        "&& typeof window.updatePillMarquee === 'function' "
-                        "&& document.querySelectorAll('.pywebview-drag-region').length === 0 "
-                        "&& document.getElementById('pill-resize-left') !== null "
-                        "&& document.getElementById('pill-resize-right') !== null "
-                        "&& document.getElementById('pill-expand-btn') !== null "
-                        "&& document.getElementById('collapse-btn') !== null "
-                        "&& document.getElementById('pill-copy-btn') === null "
-                        "&& document.getElementById('pill-tray-btn') === null "
-                        "&& document.getElementById('card-tray-btn') === null "
-                        "&& document.getElementById('close-btn') === null "
-                        "&& document.getElementById('panel-lab') !== null "
-                        "&& document.getElementById('three-highs-badge') !== null "
-                        "&& document.getElementById('unsaved-statin-banner') !== null "
-                        "&& document.querySelector('.brand-title').textContent.trim() === '門診助手' "
-                        "&& document.getElementById('pill-marquee') !== null)"
-                    )
-                    tb_h = get_taskbar_height()
-                    hwnd = self._get_hwnd()
-                    collapsed_h = None
-                    collapsed_w = None
-                    if hwnd:
-                        l, t, r, b = win32gui.GetWindowRect(hwnd)
-                        collapsed_w = r - l
-                        collapsed_h = b - t
+        hotkey_ready = self._init_hotkey()
 
-                    self.window.evaluate_js(
-                        "document.getElementById('pill-text').textContent = 'DM續用符合・治療目標未達標・LDL 168・表一新制';"
-                        "window.updatePillMarquee();"
-                    )
-                    self.set_pill_width(180)
-                    time.sleep(0.25)
-                    self.window.evaluate_js("window.updatePillMarquee();")
-                    marquee_overflow_on = self.window.evaluate_js(
-                        "document.getElementById('pill-marquee').classList.contains('is-overflowing')"
-                    )
+        if not self.smoke_test:
+            self._toast.show(
+                "門診助手已於系統列就緒",
+                "按 Alt+Space 或點系統列圖示展開／收起",
+                duration_ms=4000,
+                accent="info",
+                bottom_offset=14,
+            )
+            return
 
-                    self.set_pill_width(600)
-                    time.sleep(0.25)
-                    self.window.evaluate_js("window.updatePillMarquee();")
-                    marquee_overflow_off = not bool(self.window.evaluate_js(
-                        "document.getElementById('pill-marquee').classList.contains('is-overflowing')"
-                    ))
+        def _verify_and_close():
+            time.sleep(0.5)
+            try:
+                ok = self.window.evaluate_js(
+                    "Boolean(window.LipidRules && typeof window.LipidRules.evaluateAll === 'function' "
+                    "&& window.Sglt2iRules && typeof window.Sglt2iRules.evaluateAll === 'function' "
+                    "&& window.LabFormatter && typeof window.LabFormatter.formatTrendTable === 'function' "
+                    "&& typeof window.onClinicStateUpdate === 'function' "
+                    "&& document.querySelectorAll('.pywebview-drag-region').length === 0 "
+                    "&& document.getElementById('pill-view') === null "
+                    "&& document.getElementById('pill-expand-btn') === null "
+                    "&& document.getElementById('card-view') !== null "
+                    "&& !document.getElementById('card-view').hidden "
+                    "&& document.getElementById('collapse-btn') !== null "
+                    "&& document.getElementById('meta-new-th') !== null "
+                    "&& document.getElementById('meta-old-th') !== null "
+                    "&& document.getElementById('prereq-banner') !== null "
+                    "&& document.getElementById('lipid-calc-note') !== null "
+                    "&& parseFloat(getComputedStyle(document.body).fontSize) >= 14.5 "
+                    "&& document.getElementById('panel-lab') !== null "
+                    "&& document.getElementById('three-highs-badge') !== null "
+                    "&& document.getElementById('unsaved-statin-banner') !== null "
+                    "&& document.querySelector('.brand-title').textContent.trim() === '門診助手')"
+                )
+                hwnd = self._get_hwnd()
+                wa = get_work_area()
+                exp_w, exp_h = get_expanded_size(wa)
+                work_top = wa[1]
 
-                    self.set_pill_width(DEFAULT_COLLAPSED_WIDTH)
-                    time.sleep(0.15)
+                started_hidden_in_tray = bool(hwnd and not win32gui.IsWindowVisible(hwnd) and self._in_tray)
 
-                    # Verify tray minimize -> background tooltip update stays silent -> restore pill
-                    self.minimize_to_tray()
-                    time.sleep(0.25)
-                    hidden_in_tray = bool(hwnd and not win32gui.IsWindowVisible(hwnd))
-                    self.update_tray_tooltip("DM續用符合・LDL 160")
-                    time.sleep(0.15)
-                    still_hidden_after_update = bool(
-                        hwnd
-                        and not win32gui.IsWindowVisible(hwnd)
-                        and self._tray_tooltip == "門診助手｜DM續用符合・LDL 160"
-                    )
-                    self.restore_from_tray(collapsed=True)
-                    time.sleep(0.25)
-                    restored_visible = False
-                    if hwnd and win32gui.IsWindowVisible(hwnd):
-                        rl, rt, rr, rb = win32gui.GetWindowRect(hwnd)
-                        restored_visible = ((rr - rl) == DEFAULT_COLLAPSED_WIDTH and (rb - rt) == tb_h)
+                # Hotkey toggle #1: expand from tray without stealing focus, full height to screen top
+                fg_before_hk = win32gui.GetForegroundWindow()
+                hk_trig_1 = bool(self._hotkey and self._hotkey.trigger_for_test())
+                time.sleep(0.35)
+                hotkey_expand_ok = False
+                card_reaches_top = False
+                card_size_ok = False
+                hotkey_focus_not_stolen = False
+                if hk_trig_1 and hwnd and win32gui.IsWindowVisible(hwnd) and not self._in_tray:
+                    el, et, er, eb = win32gui.GetWindowRect(hwnd)
+                    hotkey_expand_ok = True
+                    card_reaches_top = (et == work_top)
+                    card_size_ok = ((er - el) == exp_w and (eb - et) == exp_h)
+                    fg_after_hk = win32gui.GetForegroundWindow()
+                    hotkey_focus_not_stolen = (fg_after_hk != hwnd) or (fg_before_hk == hwnd)
 
-                    # Verify tray -> non-focus-stealing auto-expand on current-visit 三高 -> auto-return to tray
-                    self.minimize_to_tray(from_user=True)
-                    time.sleep(0.2)
-                    fg_before = win32gui.GetForegroundWindow()
-                    self._sync_auto_window_state({
-                        "status": "confirmed",
-                        "session_token": "smoke-token-1",
-                        "current_three_highs": {"has_any": True, "htn": True, "dm": False, "hld": False, "labels": ["高血壓"]},
-                    })
-                    time.sleep(0.25)
-                    tray_auto_expanded_visible = False
-                    focus_not_stolen = False
-                    if hwnd and win32gui.IsWindowVisible(hwnd):
-                        el, et, er, eb = win32gui.GetWindowRect(hwnd)
-                        tray_auto_expanded_visible = ((er - el) == EXPANDED_SIZE[0] and (eb - et) == EXPANDED_SIZE[1])
-                        fg_after = win32gui.GetForegroundWindow()
-                        focus_not_stolen = (fg_after != hwnd) or (fg_before == hwnd)
-                    self._sync_auto_window_state({"status": "no_chart"})
-                    time.sleep(0.2)
-                    tray_auto_returned_hidden = bool(hwnd and not win32gui.IsWindowVisible(hwnd) and self._in_tray)
-                    self.restore_from_tray(collapsed=True, from_user=True, no_activate=True)
-                    time.sleep(0.2)
+                # Open native right-click context menu while expanded, then close cleanly
+                ctx_menu_ok = self.show_context_menu()
+                if self._window_menu is not None:
+                    self._run_on_ui(lambda: self._window_menu.Close(), sync=True)
 
-                    # Verify native right-click context menu opens cleanly on 48px pill
-                    ctx_menu_ok = self.show_context_menu()
-                    if self._window_menu is not None:
-                        self._run_on_ui(lambda: self._window_menu.Close(), sync=True)
+                # Hotkey toggle #2: collapse back to system tray
+                time.sleep(0.2)
+                hk_trig_2 = bool(self._hotkey and self._hotkey.trigger_for_test())
+                time.sleep(0.35)
+                hotkey_collapse_ok = bool(
+                    hk_trig_2 and hwnd and not win32gui.IsWindowVisible(hwnd) and self._in_tray
+                )
 
-                    # Verify translucent toast bubble fade-in + 5s config + fade-out
-                    self._toast.show(
-                        "門診助手｜測試泡泡",
-                        "開立中 Lipitor 20mg [表一・新制]",
-                        duration_ms=5000,
-                        accent="teal",
-                        bottom_offset=tb_h + 14,
-                    )
-                    time.sleep(0.38)
-                    toast_visible = self._toast.is_visible()
-                    toast_faded_in = self._toast.get_opacity() >= 0.65
-                    self._toast.hide(immediate=False)
-                    time.sleep(0.55)
-                    toast_hidden = not self._toast.is_visible()
+                # Silent background tooltip update stays hidden in tray
+                self.update_tray_tooltip("DM續用符合・LDL 160")
+                time.sleep(0.15)
+                still_hidden_after_update = bool(
+                    hwnd
+                    and not win32gui.IsWindowVisible(hwnd)
+                    and self._tray_tooltip == "門診助手｜DM續用符合・LDL 160"
+                )
 
-                    print(json.dumps({
-                        "smoke_test_ok": bool(ok),
-                        "tray_ready": bool(tray_ready),
-                        "context_menu_ready": bool(ctx_menu_ok),
-                        "toast_visible": bool(toast_visible),
-                        "toast_faded_in": bool(toast_faded_in),
-                        "toast_hidden": bool(toast_hidden),
-                        "taskbar_height": tb_h,
-                        "collapsed_width": collapsed_w,
-                        "collapsed_height": collapsed_h,
-                        "marquee_overflow_on": bool(marquee_overflow_on),
-                        "marquee_overflow_off": bool(marquee_overflow_off),
-                        "hidden_in_tray": hidden_in_tray,
-                        "still_hidden_after_update": still_hidden_after_update,
-                        "restored_visible": restored_visible,
-                        "tray_auto_expanded_visible": tray_auto_expanded_visible,
-                        "focus_not_stolen": focus_not_stolen,
-                        "tray_auto_returned_hidden": tray_auto_returned_hidden,
-                    }, ensure_ascii=False))
-                except Exception as exc:
-                    print(json.dumps({"smoke_test_ok": False, "error": repr(exc)}, ensure_ascii=False))
-                finally:
-                    self.close_app()
+                # Verify tray -> non-focus-stealing auto-expand on current-visit 三高 -> auto-return to tray
+                fg_before_auto = win32gui.GetForegroundWindow()
+                self._sync_auto_window_state({
+                    "status": "confirmed",
+                    "session_token": "smoke-token-1",
+                    "current_three_highs": {"has_any": True, "htn": True, "dm": False, "hld": False, "labels": ["高血壓"]},
+                })
+                time.sleep(0.25)
+                tray_auto_expanded_visible = False
+                auto_focus_not_stolen = False
+                if hwnd and win32gui.IsWindowVisible(hwnd):
+                    el, et, er, eb = win32gui.GetWindowRect(hwnd)
+                    tray_auto_expanded_visible = ((er - el) == exp_w and (eb - et) == exp_h and et == work_top)
+                    fg_after_auto = win32gui.GetForegroundWindow()
+                    auto_focus_not_stolen = (fg_after_auto != hwnd) or (fg_before_auto == hwnd)
+                self._sync_auto_window_state({"status": "no_chart"})
+                time.sleep(0.2)
+                tray_auto_returned_hidden = bool(hwnd and not win32gui.IsWindowVisible(hwnd) and self._in_tray)
 
-            threading.Thread(target=_verify_and_close, daemon=True).start()
+                # Verify translucent toast bubble fade-in + 5s config + fade-out
+                self._toast.show(
+                    "門診助手｜測試泡泡",
+                    "開立中 Lipitor 20mg [表一・新制]",
+                    duration_ms=5000,
+                    accent="teal",
+                    bottom_offset=14,
+                )
+                time.sleep(0.38)
+                toast_visible = self._toast.is_visible()
+                toast_faded_in = self._toast.get_opacity() >= 0.65
+                self._toast.hide(immediate=False)
+                time.sleep(0.55)
+                toast_hidden = not self._toast.is_visible()
+
+                print(json.dumps({
+                    "smoke_test_ok": bool(ok),
+                    "tray_ready": bool(tray_ready),
+                    "hotkey_registered": bool(hotkey_ready),
+                    "started_hidden_in_tray": started_hidden_in_tray,
+                    "hotkey_expand_ok": hotkey_expand_ok,
+                    "card_reaches_top": card_reaches_top,
+                    "card_size_ok": card_size_ok,
+                    "hotkey_focus_not_stolen": hotkey_focus_not_stolen,
+                    "hotkey_collapse_ok": hotkey_collapse_ok,
+                    "context_menu_ready": bool(ctx_menu_ok),
+                    "still_hidden_after_update": still_hidden_after_update,
+                    "tray_auto_expanded_visible": tray_auto_expanded_visible,
+                    "auto_focus_not_stolen": auto_focus_not_stolen,
+                    "tray_auto_returned_hidden": tray_auto_returned_hidden,
+                    "toast_visible": bool(toast_visible),
+                    "toast_faded_in": bool(toast_faded_in),
+                    "toast_hidden": bool(toast_hidden),
+                }, ensure_ascii=False))
+            except Exception as exc:
+                print(json.dumps({"smoke_test_ok": False, "error": repr(exc)}, ensure_ascii=False))
+            finally:
+                self.close_app()
+
+        threading.Thread(target=_verify_and_close, daemon=True).start()
 
 
 def main():
@@ -1235,7 +1055,7 @@ def main():
     ctrl = ClinicAssistantController(visw_dir, smoke_test=args.smoke_test)
     ctrl._load_ui_prefs()
 
-    x, y, w, h = ctrl._compute_target_rect(collapsed=True)
+    x, y, w, h = ctrl._compute_card_rect()
 
     index_url = (UI_DIR / "index.html").resolve().as_uri()
     api = JsApi(ctrl)
@@ -1245,13 +1065,14 @@ def main():
         js_api=api,
         width=w,
         height=h,
-        min_size=(140, 28),
+        min_size=(380, 480),
         x=x,
         y=y,
         frameless=True,
         easy_drag=False,
         on_top=True,
         resizable=False,
+        hidden=True,
         background_color="#f1f4ef",
     )
     ctrl.window = window

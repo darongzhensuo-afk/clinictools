@@ -3,7 +3,6 @@
 
   const state = {
     isConfirmed: false,
-    isCollapsed: true,
     activeTab: 'lipid_nhi_261',
     sessionToken: null,
     demographics: { gender: 'male', gender_label: '男', age: 50 },
@@ -43,16 +42,6 @@
   };
 
   const els = {
-    pillView: document.getElementById('pill-view'),
-    pillDrag: document.getElementById('pill-drag'),
-    pillResizeLeft: document.getElementById('pill-resize-left'),
-    pillResizeRight: document.getElementById('pill-resize-right'),
-    pillDot: document.getElementById('pill-dot'),
-    pillMarquee: document.getElementById('pill-marquee'),
-    pillMarqueeTrack: document.getElementById('pill-marquee-track'),
-    pillText: document.getElementById('pill-text'),
-    pillTextClone: document.getElementById('pill-text-clone'),
-    pillExpandBtn: document.getElementById('pill-expand-btn'),
     cardView: document.getElementById('card-view'),
     cardDrag: document.getElementById('card-drag'),
     collapseBtn: document.getElementById('collapse-btn'),
@@ -67,18 +56,24 @@
     rxDetail: document.getElementById('rx-detail'),
     unsavedStatinBanner: document.getElementById('unsaved-statin-banner'),
     targetBanner: document.getElementById('target-banner'),
+    prereqBanner: document.getElementById('prereq-banner'),
     cardNew: document.getElementById('card-new'),
     activeTrackNew: document.getElementById('active-track-new'),
     badgeNew: document.getElementById('badge-new'),
     catNew: document.getElementById('cat-new'),
-    metaNew: document.getElementById('meta-new'),
+    metricsNew: document.getElementById('metrics-new'),
+    metaNewTh: document.getElementById('meta-new-th'),
+    metaNewTg: document.getElementById('meta-new-tg'),
+    metaNewNonHdlCell: document.getElementById('meta-new-nonhdl-cell'),
+    metaNewNonHdl: document.getElementById('meta-new-nonhdl'),
     reasonNew: document.getElementById('reason-new'),
     lifeNew: document.getElementById('life-new'),
     cardOld: document.getElementById('card-old'),
     activeTrackOld: document.getElementById('active-track-old'),
     badgeOld: document.getElementById('badge-old'),
     catOld: document.getElementById('cat-old'),
-    metaOld: document.getElementById('meta-old'),
+    metaOldTh: document.getElementById('meta-old-th'),
+    metaOldTg: document.getElementById('meta-old-tg'),
     reasonOld: document.getElementById('reason-old'),
     lifeOld: document.getElementById('life-old'),
     tgBar: document.getElementById('tg-bar'),
@@ -89,6 +84,8 @@
     noLipidsMsg: document.getElementById('no-lipids-msg'),
     lipidTiles: document.getElementById('lipid-tiles'),
     lipidError: document.getElementById('lipid-error'),
+    lipidCalcNote: document.getElementById('lipid-calc-note'),
+    chkMenopauseWrap: document.getElementById('chk-menopause-wrap'),
     historyCount: document.getElementById('history-count'),
     historyTbody: document.getElementById('history-tbody'),
     extTc: document.getElementById('ext-tc'),
@@ -146,7 +143,7 @@
     pad: 'PAD', carotid: '頸動脈狹窄', plaque: '斑塊≥50%',
     dm: 'DM', ckd: 'CKD', cac: 'CAC≥400', htn: '高血壓',
     smoker: '吸菸', earlyCad: '早發家族史', metabolicSyndrome: '代謝症候群',
-    hdlTable1: '低HDL(表一)', hdlTable2: '低HDL(表二)',
+    hdlTable1: '低HDL(表一)', hdlTable2: '低HDL(表二)', menopause: '已停經(表二)',
   };
 
   function callApi(method, ...args) {
@@ -155,71 +152,6 @@
     }
     return Promise.resolve(null);
   }
-
-  let marqueeRafId = 0;
-
-  function updatePillMarquee() {
-    if (!els.pillMarquee || els.pillView.hidden) return;
-    const boxW = els.pillMarquee.clientWidth;
-    if (boxW <= 0) return;
-
-    const wasOverflowing = els.pillMarquee.classList.contains('is-overflowing');
-    const padRight = wasOverflowing ? parseFloat(getComputedStyle(els.pillText).paddingRight) || 0 : 0;
-    const textW = Math.max(0, Math.ceil(els.pillText.getBoundingClientRect().width - padRight));
-
-    if (textW > boxW + 1) {
-      const text = els.pillText.textContent || '';
-      if (els.pillTextClone.textContent !== text) {
-        els.pillTextClone.textContent = text;
-      }
-      const gap = 28;
-      const dist = textW + gap;
-      const dur = Math.max(4.5, dist / 36);
-      els.pillMarqueeTrack.style.setProperty('--marquee-dist', `-${dist}px`);
-      els.pillMarqueeTrack.style.setProperty('--marquee-dur', `${dur.toFixed(2)}s`);
-      els.pillMarquee.classList.add('is-overflowing');
-    } else {
-      els.pillMarquee.classList.remove('is-overflowing');
-      if (els.pillTextClone.textContent) {
-        els.pillTextClone.textContent = '';
-      }
-      els.pillMarqueeTrack.style.removeProperty('--marquee-dist');
-      els.pillMarqueeTrack.style.removeProperty('--marquee-dur');
-    }
-  }
-
-  function scheduleMarqueeUpdate() {
-    if (marqueeRafId) cancelAnimationFrame(marqueeRafId);
-    marqueeRafId = requestAnimationFrame(() => {
-      marqueeRafId = 0;
-      updatePillMarquee();
-    });
-  }
-
-  window.updatePillMarquee = updatePillMarquee;
-
-  function setCollapsed(collapsed, fromUser) {
-    state.isCollapsed = Boolean(collapsed);
-    els.pillView.hidden = !state.isCollapsed;
-    els.cardView.hidden = state.isCollapsed;
-    if (fromUser) {
-      callApi('set_collapsed', state.isCollapsed);
-    }
-    if (state.isCollapsed) {
-      scheduleMarqueeUpdate();
-      setTimeout(updatePillMarquee, 120);
-    }
-  }
-
-  window.onSyncCollapsedState = function (collapsed) {
-    state.isCollapsed = Boolean(collapsed);
-    els.pillView.hidden = !state.isCollapsed;
-    els.cardView.hidden = state.isCollapsed;
-    if (state.isCollapsed) {
-      scheduleMarqueeUpdate();
-      setTimeout(updatePillMarquee, 120);
-    }
-  };
 
   function clearExternalInputs() {
     els.extTc.value = '';
@@ -318,6 +250,17 @@
       els.lipidError.hidden = true;
     }
 
+    if (els.lipidCalcNote) {
+      if (lipid.calculatedId) {
+        const lblMap = { tc: 'TC', tg: 'TG', hdl: 'HDL-C', ldl: 'LDL-C' };
+        const calcLbl = lblMap[lipid.calculatedId] || lipid.calculatedId.toUpperCase();
+        els.lipidCalcNote.textContent = `※ ${calcLbl} 為 Friedewald 公式推算值（*），健保申報應保留實測檢驗報告。`;
+        els.lipidCalcNote.hidden = false;
+      } else {
+        els.lipidCalcNote.hidden = true;
+      }
+    }
+
     // History table
     els.historyCount.textContent = String(state.lipids.length);
     els.historyTbody.replaceChildren();
@@ -355,9 +298,66 @@
     });
   }
 
+  function isContinuingCholRx() {
+    const rx = state.rxInfo || {};
+    if (rx.chol_status) return rx.chol_status === 'continuing';
+    return rx.status === 'continuing' && rx.last_track !== 'tg';
+  }
+
+  function findBaselineLdl190() {
+    let best = null;
+    for (const row of state.lipids || []) {
+      if (row && row.ldl !== null && row.ldl !== undefined && Number(row.ldl) >= 190) {
+        if (!best || Number(row.ldl) > Number(best.ldl)) {
+          best = row;
+        }
+      }
+    }
+    return best;
+  }
+
+  function computePreRxStatus(hasBaselineLdl190) {
+    const preRows = (state.lipids || []).filter(r => r && r.is_pre_rx);
+    if (!preRows.length || !window.LipidRules) return null;
+    let t1Eligible = false;
+    let t2Eligible = false;
+    let bestRow = null;
+    for (const row of preRows) {
+      const r = window.LipidRules.evaluateAll({
+        rawLipids: row,
+        age: state.demographics.age ?? 50,
+        gender: state.demographics.gender,
+        risks: state.manualRisks,
+        hasBaselineLdl190,
+        isContinuingLipidRx: false,
+      });
+      if (r.newRes.eligible) t1Eligible = true;
+      if (r.oldRes.eligible) t2Eligible = true;
+      if (!bestRow && (r.newRes.eligible || r.oldRes.eligible)) {
+        bestRow = row;
+      }
+    }
+    if (!t1Eligible && !t2Eligible) return null;
+    const ref = bestRow || preRows[0];
+    return {
+      t1Eligible,
+      t2Eligible,
+      date: ref.display_date,
+      ldl: ref.ldl,
+      tc: ref.tc,
+    };
+  }
+
+  function verdictBadgeCls(status, isReview) {
+    if (status === '符合給付' || status === '續用符合') return 'eligible';
+    if (isReview || status === '需人工核對' || status === '續用追蹤') return 'review';
+    return 'neutral';
+  }
+
   function renderVerdicts(evalResult, activeInfo) {
     const { newRes, oldRes, newStatus, oldStatus, reviewCoronaryHistory, tgRes, targetRes, lipid } = evalResult;
     const rx = state.rxInfo || {};
+    const isContChol = isContinuingCholRx();
     const primaryUnsaved = state.unsavedStatins && state.unsavedStatins.length > 0 ? state.unsavedStatins[0] : null;
     const statinTrack = (primaryUnsaved && primaryUnsaved.track) || rx.statin_track || rx.last_track || null;
     const isTable1Drug = statinTrack === 'table1' || statinTrack === 'ezetimibe_6w' || statinTrack === 'combo_6w';
@@ -365,35 +365,69 @@
     const pillLabel = primaryUnsaved ? '開立中' : '目前用藥';
 
     // Table 1
-    els.cardNew.className = 'verdict-card' + (newRes.eligible ? ' eligible' : '') + (isTable1Drug ? ' current-drug-track' : '');
+    const t1Highlight = newRes.eligible || Boolean(newRes.continuingQualified);
+    els.cardNew.className = 'verdict-card'
+      + (newRes.continuingReview ? ' review' : t1Highlight ? ' eligible' : '')
+      + (isTable1Drug ? ' current-drug-track' : '')
+      + (isTable2Drug ? ' secondary-track' : '');
     els.activeTrackNew.textContent = pillLabel;
     els.activeTrackNew.hidden = !isTable1Drug;
     els.badgeNew.textContent = newStatus;
-    els.badgeNew.className = 'badge ' + (newRes.eligible ? 'eligible' : 'neutral');
+    els.badgeNew.className = 'badge ' + verdictBadgeCls(newStatus, Boolean(newRes.continuingReview));
     els.catNew.textContent = newRes.category;
-    els.metaNew.textContent = `門檻 LDL≥${newRes.ldlThreshold} | 目標 <${newRes.ldlTarget}` +
-      (newRes.nonHdlTarget ? ` (non-HDL<${newRes.nonHdlTarget})` : '');
+    els.metaNewTh.textContent = `LDL ≥ ${newRes.ldlThreshold}`;
+    els.metaNewTg.textContent = `LDL < ${newRes.ldlTarget}`;
+    if (newRes.nonHdlTarget !== null && newRes.nonHdlTarget !== undefined) {
+      els.metricsNew.className = 'verdict-metrics cols-3';
+      els.metaNewNonHdlCell.hidden = false;
+      els.metaNewNonHdl.textContent = `non-HDL < ${newRes.nonHdlTarget}`;
+    } else {
+      els.metricsNew.className = 'verdict-metrics cols-2';
+      els.metaNewNonHdlCell.hidden = true;
+    }
     els.reasonNew.textContent = newRes.passReason;
-    els.lifeNew.textContent = newRes.lifestyleNeeded ? '※ 需確認 3–6 個月非藥物治療' : '可與藥物治療並行';
+    els.lifeNew.textContent = newRes.lifestyleNeeded ? '需 3–6 月非藥物' : '可與藥物並行';
+    els.lifeNew.className = 'life-pill ' + (newRes.lifestyleNeeded ? 'lifestyle' : 'parallel');
 
     // Table 2
-    els.cardOld.className = 'verdict-card' + (reviewCoronaryHistory ? ' review' : oldRes.eligible ? ' eligible' : '') + (isTable2Drug ? ' current-drug-track' : '');
+    const t2Highlight = oldRes.eligible || Boolean(oldRes.continuingQualified);
+    els.cardOld.className = 'verdict-card'
+      + ((reviewCoronaryHistory || oldRes.continuingReview) ? ' review' : t2Highlight ? ' eligible' : '')
+      + (isTable2Drug ? ' current-drug-track' : '')
+      + (isTable1Drug ? ' secondary-track' : '');
     els.activeTrackOld.textContent = pillLabel;
     els.activeTrackOld.hidden = !isTable2Drug;
     els.badgeOld.textContent = oldStatus;
-    els.badgeOld.className = 'badge ' + (reviewCoronaryHistory ? 'review' : oldRes.eligible ? 'eligible' : 'neutral');
+    els.badgeOld.className = 'badge ' + verdictBadgeCls(oldStatus, reviewCoronaryHistory || Boolean(oldRes.continuingReview));
     if (reviewCoronaryHistory) {
       els.catOld.textContent = 'ACS / PCI / CABG 病史';
-      els.metaOld.textContent = '門檻 LDL ≥ 70 | 目標 < 70';
-      els.reasonOld.textContent = '請依表二專項核對診斷、處置及品項。';
-      els.lifeOld.textContent = '可與藥物治療並行';
+      els.metaOldTh.textContent = 'LDL ≥ 70';
+      els.metaOldTg.textContent = 'LDL < 70';
+      els.reasonOld.textContent = oldRes.coronaryReviewNote || '請依表二專項核對診斷、處置及品項。';
+      els.lifeOld.textContent = '可與藥物並行';
+      els.lifeOld.className = 'life-pill parallel';
     } else {
-      const thTxt = oldRes.tcThreshold === null ? `LDL≥${oldRes.ldlThreshold}` : `TC≥${oldRes.tcThreshold} 或 LDL≥${oldRes.ldlThreshold}`;
-      const tgTxt = oldRes.tcTarget === null ? `LDL<${oldRes.ldlTarget}` : `TC<${oldRes.tcTarget} 或 LDL<${oldRes.ldlTarget}`;
+      const thTxt = oldRes.tcThreshold === null ? `LDL ≥ ${oldRes.ldlThreshold}` : `TC ≥ ${oldRes.tcThreshold} 或 LDL ≥ ${oldRes.ldlThreshold}`;
+      const tgTxt = oldRes.tcTarget === null ? `LDL < ${oldRes.ldlTarget}` : `TC < ${oldRes.tcTarget} 或 LDL < ${oldRes.ldlTarget}`;
       els.catOld.textContent = oldRes.category;
-      els.metaOld.textContent = `門檻 ${thTxt} | 目標 ${tgTxt}`;
+      els.metaOldTh.textContent = thTxt;
+      els.metaOldTg.textContent = tgTxt;
       els.reasonOld.textContent = oldRes.passReason;
-      els.lifeOld.textContent = oldRes.lifestyleNeeded ? '※ 需確認 3–6 個月非藥物治療' : '可與藥物治療並行';
+      els.lifeOld.textContent = oldRes.lifestyleNeeded ? '需 3–6 月非藥物' : '可與藥物並行';
+      els.lifeOld.className = 'life-pill ' + (oldRes.lifestyleNeeded ? 'lifestyle' : 'parallel');
+    }
+
+    // 2.6.2 Ezetimibe / 2.6.3 Combo prerequisite banner
+    if (els.prereqBanner) {
+      if (statinTrack === 'ezetimibe_6w' || statinTrack === 'combo_6w') {
+        els.prereqBanner.textContent = '前置規範提醒（2.6.2 / 2.6.3）：須先單用 Statin 治療 6–8 週未達標（或 Statin 不耐受）。';
+        els.prereqBanner.hidden = false;
+      } else if (statinTrack === 'ezetimibe_3m' || statinTrack === 'combo_3m') {
+        els.prereqBanner.textContent = '前置規範提醒（特定品項 2.6.2 / 2.6.3）：須先單用 Statin 治療 3 個月未達標（或 Statin 不耐受）。';
+        els.prereqBanner.hidden = false;
+      } else {
+        els.prereqBanner.hidden = true;
+      }
     }
 
     // TG Bar
@@ -401,26 +435,52 @@
     els.tgBadge.textContent = tgRes.statusText;
     els.tgText.textContent = tgRes.detail;
 
-    // Continuation Target Banner (Treatment Goal tracking on post-Rx labs only; pre-Rx baseline uses reimbursement eligibility)
+    // Continuation Target Banner (track Table 2 vs Table 1 goal accurately, plus non-HDL secondary target)
     const isPreRxLab = Boolean(activeInfo.raw && activeInfo.raw.is_pre_rx);
-    if (rx.status === 'continuing' && !activeInfo.isExternal && state.selectedIndex === 0 && !isPreRxLab && lipid.ldl !== null) {
+    const hasPostRxVal = isTable2Drug ? (targetRes.t2AtTarget !== null) : (lipid.ldl !== null);
+    if (isContChol && !activeInfo.isExternal && state.selectedIndex === 0 && !isPreRxLab && hasPostRxVal) {
       els.targetBanner.hidden = false;
-      if (targetRes.t1AtTarget) {
-        els.targetBanner.className = 'target-banner at-target';
-        els.targetBanner.textContent = `治療目標追蹤（表一目標 LDL < ${newRes.ldlTarget}）：目標已達（目前 ${lipid.ldl}）`;
+      if (isTable2Drug) {
+        const valParts = [];
+        if (lipid.tc !== null) valParts.push(`TC ${lipid.tc}`);
+        if (lipid.ldl !== null) valParts.push(`LDL ${lipid.ldl}`);
+        const valSummary = valParts.join('、');
+        if (targetRes.t2AtTarget) {
+          els.targetBanner.className = 'target-banner at-target';
+          els.targetBanner.textContent = `治療目標追蹤（${targetRes.t2TargetDesc}）：目標已達（目前 ${valSummary}）`;
+        } else {
+          els.targetBanner.className = 'target-banner off-target';
+          const gapTxt = targetRes.t2LdlGap !== null && targetRes.t2LdlGap > 0
+            ? `，LDL 距目標差 ${targetRes.t2LdlGap} mg/dL`
+            : '';
+          els.targetBanner.textContent = `治療目標追蹤（${targetRes.t2TargetDesc}）：目標未達（目前 ${valSummary}${gapTxt}）`;
+        }
       } else {
-        els.targetBanner.className = 'target-banner off-target';
-        els.targetBanner.textContent = `治療目標追蹤（表一目標 LDL < ${newRes.ldlTarget}）：LDL 目標未達，距目標差 ${targetRes.t1Gap} mg/dL（可點歷次血脂查用藥前基準）`;
+        let nonHdlNote = '';
+        if (targetRes.nonHdl !== null && newRes.nonHdlTarget !== null && newRes.nonHdlTarget !== undefined) {
+          nonHdlNote = targetRes.t1NonHdlAtTarget
+            ? `｜non-HDL ${targetRes.nonHdl} < ${newRes.nonHdlTarget} ✓`
+            : `｜non-HDL ${targetRes.nonHdl} 未達 < ${newRes.nonHdlTarget}`;
+        }
+        if (targetRes.t1AtTarget) {
+          els.targetBanner.className = 'target-banner at-target';
+          els.targetBanner.textContent = `治療目標追蹤（表一目標 LDL < ${newRes.ldlTarget}）：目標已達（目前 ${lipid.ldl}）${nonHdlNote}`;
+        } else {
+          els.targetBanner.className = 'target-banner off-target';
+          els.targetBanner.textContent = `治療目標追蹤（表一目標 LDL < ${newRes.ldlTarget}）：LDL 目標未達，距目標差 ${targetRes.t1Gap} mg/dL${nonHdlNote}`;
+        }
       }
     } else {
       els.targetBanner.hidden = true;
     }
 
-    // Update Lipid tab dot & store latest eval for pill summary
-    const activeEligible = isTable2Drug ? oldRes.eligible : newRes.eligible;
+    // Update Lipid tab dot & store latest eval for tray summary
+    const activeEligible = isTable2Drug
+      ? (oldRes.eligible || Boolean(oldRes.continuingQualified))
+      : (newRes.eligible || Boolean(newRes.continuingQualified));
     state.lastLipidEval = { evalResult, activeInfo, isTable2Drug, activeEligible };
     els.tabDotLipid.className = 'tab-dot ' + (activeEligible ? 'eligible' : 'not-eligible');
-    updatePillSummary();
+    updateTraySummary();
   }
 
   async function writeClipboard(text) {
@@ -442,66 +502,57 @@
     return false;
   }
 
-  function updatePillSummary() {
+  function updateTraySummary() {
     if (!state.isConfirmed) {
-      els.pillText.textContent = '候診待機';
-      els.pillDot.className = 'pill-dot idle';
       callApi('update_tray_tooltip', '候診待機');
-      scheduleMarqueeUpdate();
       return;
     }
     if (state.activeTab === 'sglt2i_nhi' && state.sglt2.lastEval) {
-      const s2 = state.sglt2.lastEval;
-      els.pillText.textContent = s2.pillSummary;
-      els.pillDot.className = 'pill-dot ' + (s2.overallEligible ? 'eligible' : 'not-eligible');
-      callApi('update_tray_tooltip', s2.pillSummary);
-      scheduleMarqueeUpdate();
+      callApi('update_tray_tooltip', state.sglt2.lastEval.pillSummary);
       return;
     }
     if (state.lastLipidEval) {
-      const { evalResult, activeInfo, isTable2Drug, activeEligible } = state.lastLipidEval;
+      const { evalResult, activeInfo, isTable2Drug } = state.lastLipidEval;
       const { newStatus, oldStatus, targetRes, lipid } = evalResult;
       const rx = state.rxInfo || {};
       const ldlLabel = lipid.ldl !== null ? `LDL ${lipid.ldl}` : '無LDL';
       const activeStatus = isTable2Drug ? oldStatus : newStatus;
-      let pillMsg = `${activeStatus}・${ldlLabel}`;
-      let dotCls = activeEligible ? 'eligible' : 'not-eligible';
+      let summary = `${activeStatus}・${ldlLabel}`;
       const isPreRxLab = Boolean(activeInfo.raw && activeInfo.raw.is_pre_rx);
-      if (rx.status === 'continuing' && state.selectedIndex === 0 && !activeInfo.isExternal) {
+      const trackTargetOk = isTable2Drug ? targetRes.t2AtTarget : targetRes.t1AtTarget;
+      if (isContinuingCholRx() && state.selectedIndex === 0 && !activeInfo.isExternal) {
         if (evalResult.dmContinuingEligible) {
-          const goalTxt = (!isPreRxLab && targetRes.t1AtTarget !== null)
-            ? (targetRes.t1AtTarget ? '目標已達' : '目標未達')
+          const goalTxt = (!isPreRxLab && trackTargetOk !== null)
+            ? (trackTargetOk ? '目標已達' : '目標未達')
             : '';
-          pillMsg = `DM續用符合給付${goalTxt ? '・' + goalTxt : ''}・${ldlLabel}`;
-          dotCls = 'eligible';
+          summary = `DM續用符合給付${goalTxt ? '・' + goalTxt : ''}・${ldlLabel}`;
         } else if (isPreRxLab) {
-          pillMsg = `${activeStatus}・${ldlLabel}`;
-          dotCls = activeEligible ? 'eligible' : 'not-eligible';
-        } else if (targetRes.t1AtTarget !== null) {
-          const goalTxt = targetRes.t1AtTarget ? '目標已達' : '目標未達';
-          if (activeEligible) {
-            pillMsg = `${activeStatus}・${goalTxt}・${ldlLabel}`;
-            dotCls = 'eligible';
+          summary = `${activeStatus}・${ldlLabel}`;
+        } else if (trackTargetOk !== null) {
+          const goalTxt = trackTargetOk ? '目標已達' : '目標未達';
+          if (state.lastLipidEval.activeEligible) {
+            summary = `${activeStatus}・${goalTxt}・${ldlLabel}`;
           } else {
-            pillMsg = `續用中・${goalTxt}・${ldlLabel}`;
-            dotCls = targetRes.t1AtTarget ? 'eligible' : 'not-eligible';
+            summary = `續用中・${goalTxt}・${ldlLabel}`;
           }
         }
       }
-      els.pillText.textContent = pillMsg;
       if (state.unsavedStatins && state.unsavedStatins.length > 0) {
         const u0 = state.unsavedStatins[0];
         const prefix = `開立${u0.short_track || u0.track_label}`;
-        pillMsg = `${prefix}・${pillMsg}`;
-        els.pillText.textContent = pillMsg;
+        summary = `${prefix}・${summary}`;
       }
-      els.pillDot.className = 'pill-dot ' + dotCls;
-      callApi('update_tray_tooltip', pillMsg);
-      scheduleMarqueeUpdate();
+      callApi('update_tray_tooltip', summary);
     }
   }
 
-  function renderRiskSummary(evalResult) {
+  function renderRiskSummary(evalResult, baselineLdl190Info) {
+    // Show menopause option only for females under age 55
+    if (els.chkMenopauseWrap) {
+      const showMeno = state.demographics.gender === 'female' && (state.demographics.age === null || state.demographics.age < 55);
+      els.chkMenopauseWrap.hidden = !showMeno;
+    }
+
     // Sync dynamic HDL checkboxes when HDL numeric value is present
     const hdlVal = evalResult.lipid.hdl;
     const hdl1Cb = document.getElementById('chk-hdl1');
@@ -522,10 +573,16 @@
     els.riskPills.replaceChildren();
     const pills = [];
     if (evalResult.ageRisk) {
-      const lbl = state.demographics.gender === 'female' ? '女≥55歲' : '男≥45歲';
+      const lbl = state.demographics.gender === 'female'
+        ? (state.demographics.age !== null && state.demographics.age < 55 ? '女已停經' : '女≥55歲')
+        : '男≥45歲';
       pills.push({ text: `${lbl} ✓`, manual: false });
     }
+    if (baselineLdl190Info) {
+      pills.push({ text: `基線LDL≥190 ✓ (${baselineLdl190Info.ldl}, ${baselineLdl190Info.display_date})`, manual: false });
+    }
     for (const [key, lbl] of Object.entries(RISK_LABELS)) {
+      if (key === 'menopause') continue;
       if (!state.manualRisks[key]) continue;
       const auto = state.autoRisks[key];
       const isAuto = Boolean(auto && auto.checked);
@@ -554,10 +611,13 @@
     if (ex.latest_uacr) parts.push(`UACR ${ex.latest_uacr.value}`);
     els.extraLabsTag.textContent = parts.join(' | ');
 
-    // Hints / Dialysis warning
+    // Hints / Dialysis warning / Smoker self-pay rule
     const alerts = [];
-    if (state.dialysisWarning) alerts.push('偵測到透析相關診斷碼 (N186/Z992)，表一 CKD 僅適用非透析患者。');
+    if (state.dialysisWarning) alerts.push('偵測到透析相關診斷碼 (N186/Z992)，已不自動勾選 CKD（表一 CKD 僅適用非透析患者）。');
     if (state.ckdHint) alerts.push(state.ckdHint);
+    if (evalResult.smokerSelfPayWarning) {
+      alerts.push('健保 2.6.1 附註：因吸菸而符合起步治療準則之個案，若未戒菸而要求藥物治療，應以自費治療。');
+    }
     if (alerts.length) {
       els.riskAlerts.textContent = alerts.join(' ');
       els.riskAlerts.hidden = false;
@@ -568,17 +628,30 @@
 
   function recalculateAndRender() {
     if (!state.isConfirmed) return;
+    if (state.demographics.gender !== 'female' || (state.demographics.age !== null && state.demographics.age >= 55)) {
+      state.manualRisks.menopause = false;
+    }
     const activeInfo = getActiveRawLipids();
+    const isContChol = isContinuingCholRx();
+    const isPreRxLab = Boolean(activeInfo.raw && activeInfo.raw.is_pre_rx);
+    const isPostRxLab = isContChol && !activeInfo.isExternal && state.selectedIndex === 0 && !isPreRxLab;
+    const baselineLdl190Info = findBaselineLdl190();
+    const hasBaselineLdl190 = Boolean(baselineLdl190Info);
+    const preRxStatus = isPostRxLab ? computePreRxStatus(hasBaselineLdl190) : null;
+
     const evalResult = window.LipidRules.evaluateAll({
       rawLipids: activeInfo.raw,
       age: state.demographics.age ?? 50,
       gender: state.demographics.gender,
       risks: state.manualRisks,
-      isContinuingLipidRx: Boolean(state.rxInfo && state.rxInfo.status === 'continuing'),
+      hasBaselineLdl190,
+      isContinuingLipidRx: isContChol,
+      isPostRxLab,
+      preRxStatus,
     });
     renderLipids(evalResult, activeInfo);
     renderVerdicts(evalResult, activeInfo);
-    renderRiskSummary(evalResult);
+    renderRiskSummary(evalResult, baselineLdl190Info);
   }
 
   function syncSglt2CheckboxesFromState() {
@@ -643,7 +716,7 @@
     els.s2RestoreBtn.hidden = !changedFromClinic;
 
     els.tabDotSglt2i.className = 'tab-dot ' + (res.egfr !== null && res.egfr < 15 ? 'danger' : res.overallEligible ? 'eligible' : 'not-eligible');
-    updatePillSummary();
+    updateTraySummary();
   }
 
   function refreshLabPreview() {
@@ -806,10 +879,7 @@
     els.tabDotLipid.className = 'tab-dot idle';
     els.tabDotSglt2i.className = 'tab-dot idle';
     if (els.tabDotLab) els.tabDotLab.className = 'tab-dot idle';
-    els.pillDot.className = 'pill-dot idle';
-    els.pillText.textContent = '候診待機';
     callApi('update_tray_tooltip', '候診待機');
-    scheduleMarqueeUpdate();
   }
 
   window.onClinicStateUpdate = function (payload) {
@@ -999,46 +1069,22 @@
       els.panelLipid.hidden = target !== 'lipid_nhi_261';
       els.panelSglt2i.hidden = target !== 'sglt2i_nhi';
       if (els.panelLab) els.panelLab.hidden = target !== 'lab_copy';
-      updatePillSummary();
+      updateTraySummary();
     });
   });
 
   // Wire UI interactions (protect action buttons from drag capture)
-  [els.pillExpandBtn, els.collapseBtn].forEach(btn => {
-    if (!btn) return;
-    btn.addEventListener('mousedown', ev => ev.stopPropagation());
-  });
-  [els.pillDrag, els.cardDrag].forEach(el => {
-    if (!el) return;
-    el.addEventListener('mousedown', ev => {
+  if (els.collapseBtn) {
+    els.collapseBtn.addEventListener('mousedown', ev => ev.stopPropagation());
+    els.collapseBtn.addEventListener('click', () => callApi('minimize_to_tray'));
+  }
+  if (els.cardDrag) {
+    els.cardDrag.addEventListener('mousedown', ev => {
       if (ev.button !== 0) return;
       ev.preventDefault();
       callApi('begin_drag');
     });
-  });
-  if (els.pillResizeLeft) {
-    els.pillResizeLeft.addEventListener('mousedown', ev => {
-      if (ev.button !== 0) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      callApi('begin_resize', 'left');
-    });
   }
-  if (els.pillResizeRight) {
-    els.pillResizeRight.addEventListener('mousedown', ev => {
-      if (ev.button !== 0) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      callApi('begin_resize', 'right');
-    });
-  }
-  if (typeof ResizeObserver !== 'undefined' && els.pillMarquee) {
-    new ResizeObserver(() => scheduleMarqueeUpdate()).observe(els.pillMarquee);
-  }
-  window.addEventListener('resize', scheduleMarqueeUpdate);
-
-  els.collapseBtn.addEventListener('click', () => setCollapsed(true, true));
-  els.pillExpandBtn.addEventListener('click', () => setCollapsed(false, true));
 
   document.addEventListener('contextmenu', ev => {
     if (ev.target && typeof ev.target.closest === 'function' && ev.target.closest('input, textarea, select')) {
@@ -1159,7 +1205,6 @@
   window.addEventListener('pywebviewready', () => {
     callApi('get_initial_state').then(initial => {
       if (initial) window.onClinicStateUpdate(initial);
-      scheduleMarqueeUpdate();
     });
   });
 })();

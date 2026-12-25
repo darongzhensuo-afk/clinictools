@@ -13,9 +13,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from app import ClinicAssistantController  # noqa: E402
+from app import ClinicAssistantController, get_expanded_size  # noqa: E402
 from core.config import resolve_visw_dir  # noqa: E402
 from core.dbf_store import DbfStore, normalize_text  # noqa: E402
+from core.hotkey import GlobalHotkeyManager, MOD_ALT, MOD_NOREPEAT, VK_SPACE  # noqa: E402
 from core.patient_context import (  # noqa: E402
     build_patient_context,
     detect_three_highs,
@@ -120,7 +121,7 @@ class TestClinicalRulesAndClassifier(unittest.TestCase):
         self.assertEqual(res["lipids"][0]["hdl"], 45)
         self.assertIsNone(res["lipids"][0]["tc"])
 
-        # Case 2: Single abnormal eGFR (no N18) -> CKD unchecked with hint; DM by Rx only; N186 dialysis warning
+        # Case 2: Single abnormal eGFR (no N18), DM by Rx only, N186 dialysis -> CKD must NOT auto-check
         ctx2 = {
             "cid": "998",
             "k7": "0000998",
@@ -134,8 +135,66 @@ class TestClinicalRulesAndClassifier(unittest.TestCase):
         }
         res2 = mod.evaluate(ctx2)
         self.assertTrue(res2["auto_risks"]["dm"]["checked"])
-        self.assertTrue(res2["auto_risks"]["ckd"]["checked"])
+        self.assertFalse(res2["auto_risks"]["ckd"]["checked"])
         self.assertTrue(res2["dialysis_warning"])
+
+        # Case 3: Historical abnormal eGFR >= 90d apart, but latest recovered normal -> CKD NOT auto-checked + hint
+        d_old1 = to_roc7(today - timedelta(days=300))
+        d_old2 = to_roc7(today - timedelta(days=180))
+        ctx3 = {
+            "cid": "997",
+            "k7": "0000997",
+            "demographics": {"gender": "male", "gender_label": "男", "age": 52, "birth_roc": "0620101"},
+            "labs": [
+                {"HDATE": d_old1, "HDSCP": "eGFR", "HVAL": "55"},
+                {"HDATE": d_old2, "HDSCP": "eGFR", "HVAL": "54"},
+                {"HDATE": d2, "HDSCP": "eGFR", "HVAL": "72"},
+            ],
+            "dx_m": [
+                {"IDATE": d2, "LACD01": "I21.09", "LACD02": "Z95.5", "LACD03": "E11.51", "LACD04": "", "LACD05": ""},
+            ],
+            "dx_e": [],
+            "rx": [{"PDATE": d2, "KDRUG": "OFENO", "PDAY": "28", "PTQTY": "28"}],
+            "drugs_master": {
+                **drugs_master,
+                "OFENO": {"kdrug": "OFENO", "dno": "BC23770100", "datc": "C10AB05", "desc1": "Lipanthyl 160mg", "desc2": "", "display_name": "Lipanthyl"},
+            },
+            "today": today,
+        }
+        res3 = mod.evaluate(ctx3)
+        self.assertFalse(res3["auto_risks"]["ckd"]["checked"])
+        self.assertIsNotNone(res3["ckd_hint"])
+        self.assertIn("回復正常", res3["ckd_hint"])
+        # Audit fixes: mi1y key name, Z95.5 -> pci, E11.51 -> pad, fibrate-only -> chol_status naive
+        self.assertTrue(res3["auto_risks"]["mi1y"]["checked"])
+        self.assertTrue(res3["auto_risks"]["pci"]["checked"])
+        self.assertTrue(res3["auto_risks"]["pad"]["checked"])
+        self.assertEqual(res3["rx_info"]["status"], "continuing")
+        self.assertEqual(res3["rx_info"]["chol_status"], "naive")
+        self.assertIn("僅TG藥", res3["rx_info"]["status_label"])
+
+        # Case 4: Non-dialysis N18.3 still auto-checks CKD; mixed eGFR+UACR <90d each does NOT falsely persist
+        ctx4 = {
+            "cid": "996",
+            "k7": "0000996",
+            "demographics": {"gender": "male", "gender_label": "男", "age": 60, "birth_roc": "0550101"},
+            "labs": [
+                {"HDATE": d1, "HDSCP": "eGFR", "HVAL": "55"},
+                {"HDATE": d2, "HDSCP": "Microalbumin/creatinine(U)", "HVAL": "45"},
+            ],
+            "dx_m": [{"IDATE": d2, "LACD01": "N18.3", "LACD02": "", "LACD03": "", "LACD04": "", "LACD05": ""}],
+            "dx_e": [],
+            "rx": [],
+            "drugs_master": drugs_master,
+            "today": today,
+        }
+        res4 = mod.evaluate(ctx4)
+        self.assertTrue(res4["auto_risks"]["ckd"]["checked"])
+        self.assertFalse(res4["dialysis_warning"])
+
+        ctx5 = dict(ctx4, dx_m=[])
+        res5 = mod.evaluate(ctx5)
+        self.assertFalse(res5["auto_risks"]["ckd"]["checked"])
 
     def test_lipid_rules_js_if_node_available(self):
         node = shutil.which("node")
@@ -211,6 +270,79 @@ class TestClinicalRulesAndClassifier(unittest.TestCase):
         assert.strictEqual(e6.dmContinuingEligible, false);
         assert.strictEqual(e6.newStatus, '未達標準');
         assert.strictEqual(e6.oldStatus, '未達標準');
+        // Missing lipids case: clear 資料待補 + '尚無' wording
+        const e7 = R.evaluateAll({{
+          rawLipids: {{ tc: null, tg: null, hdl: null, ldl: null }},
+          age: 50, gender: 'male',
+          risks: {{}},
+          isContinuingLipidRx: false
+        }});
+        assert.strictEqual(e7.newStatus, '資料待補');
+        assert.strictEqual(e7.oldStatus, '資料待補');
+        assert.ok(e7.newRes.passReason.includes('尚無'));
+        assert.ok(e7.oldRes.passReason.includes('尚無'));
+        // 6. Table 2 carotid -> Cat 1; isolated PAD triggers warning in Table 2
+        const e8 = R.evaluateAll({{
+          rawLipids: {{ tc: 170, tg: 100, hdl: 50, ldl: 100 }},
+          age: 50, gender: 'male',
+          risks: {{ carotid: true }}
+        }});
+        assert.strictEqual(e8.oldRes.hasAscvdOrDm, true);
+        assert.strictEqual(e8.oldStatus, '符合給付');
+        assert.ok(e8.oldRes.passReason.includes('神經科'));
+        const e9 = R.evaluateAll({{
+          rawLipids: {{ tc: 190, tg: 100, hdl: 50, ldl: 120 }},
+          age: 40, gender: 'male',
+          risks: {{ pad: true }}
+        }});
+        assert.strictEqual(e9.oldRes.padOnlyWarning, true);
+        assert.strictEqual(e9.newRes.veryHigh, true);
+        // 7. Female <55 menopause counts for Table 2 ageRisk (not Table 1 unless counted)
+        const e10 = R.evaluateAll({{
+          rawLipids: {{ tc: 245, tg: 100, hdl: 55, ldl: 150 }},
+          age: 50, gender: 'female',
+          risks: {{ menopause: true }}
+        }});
+        assert.strictEqual(e10.oldRes.ageRisk, true);
+        assert.strictEqual(e10.oldRes.rfCount, 1);
+        assert.strictEqual(e10.oldStatus, '符合給付');
+        // 8. Historical baseline LDL >= 190 keeps patient in Table 1 High Risk even after lowering
+        const e11 = R.evaluateAll({{
+          rawLipids: {{ tc: 200, tg: 100, hdl: 50, ldl: 130 }},
+          age: 40, gender: 'male',
+          risks: {{}},
+          hasBaselineLdl190: true
+        }});
+        assert.strictEqual(e11.newRes.high, true);
+        assert.strictEqual(e11.newRes.ldlTarget, 100);
+        assert.strictEqual(e11.targetRes.t1NonHdlAtTarget, false); // non-HDL 150 >= 130
+        // 9. Smoker self-pay warning when counted in low/mod risk
+        const e12 = R.evaluateAll({{
+          rawLipids: {{ tc: 210, tg: 100, hdl: 50, ldl: 140 }},
+          age: 40, gender: 'male',
+          risks: {{ smoker: true }}
+        }});
+        assert.strictEqual(e12.smokerSelfPayWarning, true);
+        // 10. Non-DM continuing status differentiation + Table 2 goal tracking
+        // 50yo male + HTN = 2 RFs -> Table 1 th 115, Table 2 th 200/130
+        const e13 = R.evaluateAll({{
+          rawLipids: {{ tc: 195, tg: 100, hdl: 50, ldl: 105 }},
+          age: 50, gender: 'male',
+          risks: {{ htn: true }},
+          isContinuingLipidRx: true,
+          isPostRxLab: true,
+          preRxStatus: {{ t1Eligible: true, t2Eligible: false, date: '114/01/01', ldl: 155, tc: 230 }}
+        }});
+        assert.strictEqual(e13.newStatus, '續用符合');
+        assert.strictEqual(e13.oldStatus, '續用追蹤');
+        assert.strictEqual(e13.targetRes.t2AtTarget, true); // Table 2 Cat 2 (HTN+age) TC<200 OR LDL<130
+        // 11. TG >= 500 without CVD states NHI target < 500
+        const e14 = R.evaluateAll({{
+          rawLipids: {{ tc: 220, tg: 550, hdl: 35, ldl: null }},
+          age: 40, gender: 'male',
+          risks: {{}}
+        }});
+        assert.ok(e14.tgRes.detail.includes('< 500'));
         console.log('JS_RULES_OK');
         """
         proc = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
@@ -516,7 +648,7 @@ class TestClinicalRulesAndClassifier(unittest.TestCase):
             res = match_current_visit_three_highs([line])
             self.assertFalse(res["has_any"], f"Unexpected match for: {line} -> {res}")
 
-    def test_auto_window_state_machine_pill_and_tray(self):
+    def test_auto_window_state_machine_tray_and_card(self):
         visw_dir = resolve_visw_dir()
         ctrl = ClinicAssistantController(visw_dir, smoke_test=True)
         # Ensure pure state-machine test without real window
@@ -525,27 +657,25 @@ class TestClinicalRulesAndClassifier(unittest.TestCase):
         no_3h = empty_three_highs()
         has_htn = {"has_any": True, "htn": True, "dm": False, "hld": False, "labels": ["高血壓"]}
 
-        # 1. Pill mode: historical 三高 alone must NOT auto-expand
-        self.assertFalse(ctrl._in_tray)
-        self.assertTrue(ctrl._is_collapsed)
+        # 1. Starts hidden in System Tray; historical 三高 alone stays in tray
+        self.assertTrue(ctrl._in_tray)
         ctrl._sync_auto_window_state({
             "status": "confirmed",
             "session_token": "tok-A",
             "current_three_highs": no_3h,
             "historical_three_highs": has_htn,
         })
-        self.assertTrue(ctrl._is_collapsed)
-        self.assertFalse(ctrl._in_tray)
+        self.assertTrue(ctrl._in_tray)
 
-        # Mid-visit 三高 appears on tok-A -> auto-expands from pill
+        # Mid-visit 三高 appears on tok-A -> auto-restores & expands out of tray
         ctrl._sync_auto_window_state({
             "status": "confirmed",
             "session_token": "tok-A",
             "current_three_highs": has_htn,
             "historical_three_highs": has_htn,
         })
-        self.assertFalse(ctrl._is_collapsed)
-        self.assertEqual(ctrl._auto_expand_origin, "pill")
+        self.assertFalse(ctrl._in_tray)
+        self.assertEqual(ctrl._auto_expand_origin, "tray")
 
         # Same patient OCR flicker to no_3h must NOT collapse mid-visit
         ctrl._sync_auto_window_state({
@@ -554,62 +684,37 @@ class TestClinicalRulesAndClassifier(unittest.TestCase):
             "current_three_highs": no_3h,
             "historical_three_highs": has_htn,
         })
-        self.assertFalse(ctrl._is_collapsed)
+        self.assertFalse(ctrl._in_tray)
 
-        # Switching to another non-三高 patient collapses back to pill
+        # Switching to another non-三高 patient auto-returns to System Tray
         ctrl._sync_auto_window_state({
             "status": "confirmed",
             "session_token": "tok-B",
             "current_three_highs": no_3h,
             "historical_three_highs": no_3h,
         })
-        self.assertTrue(ctrl._is_collapsed)
-        self.assertFalse(ctrl._in_tray)
+        self.assertTrue(ctrl._in_tray)
         self.assertIsNone(ctrl._auto_expand_origin)
 
-        # 2. System Tray mode: historical 三高 alone stays in tray
-        ctrl.minimize_to_tray(from_user=True)
-        self.assertTrue(ctrl._in_tray)
-        ctrl._sync_auto_window_state({
-            "status": "confirmed",
-            "session_token": "tok-C",
-            "current_three_highs": no_3h,
-            "historical_three_highs": has_htn,
-        })
+        # 2. Manual toggle_visibility opens and closes cleanly
+        ctrl.toggle_visibility(from_user=True)
+        self.assertFalse(ctrl._in_tray)
+        ctrl.toggle_visibility(from_user=True)
         self.assertTrue(ctrl._in_tray)
 
-        # Mid-visit 三高 appears on tok-C -> auto-restores & expands out of tray
+        # 3. Returning to waiting list auto-returns back to System Tray
         ctrl._sync_auto_window_state({
             "status": "confirmed",
             "session_token": "tok-C",
             "current_three_highs": has_htn,
-            "historical_three_highs": has_htn,
         })
         self.assertFalse(ctrl._in_tray)
-        self.assertFalse(ctrl._is_collapsed)
         self.assertEqual(ctrl._auto_expand_origin, "tray")
-
-        # Returning to waiting list auto-returns back to System Tray
         ctrl._sync_auto_window_state({"status": "no_chart"})
         self.assertTrue(ctrl._in_tray)
         self.assertIsNone(ctrl._auto_expand_origin)
 
-        # Switching directly from auto-expanded tray patient to non-三高 patient returns to Tray
-        ctrl._sync_auto_window_state({
-            "status": "confirmed",
-            "session_token": "tok-D",
-            "current_three_highs": has_htn,
-        })
-        self.assertFalse(ctrl._in_tray)
-        self.assertFalse(ctrl._is_collapsed)
-        ctrl._sync_auto_window_state({
-            "status": "confirmed",
-            "session_token": "tok-E",
-            "current_three_highs": no_3h,
-        })
-        self.assertTrue(ctrl._in_tray)
-
-        # 3. Manual dismissal on same patient prevents re-expanding; next patient resets
+        # 4. Manual dismissal on same patient prevents re-expanding; next patient resets
         ctrl._sync_auto_window_state({
             "status": "confirmed",
             "session_token": "tok-F",
@@ -631,7 +736,50 @@ class TestClinicalRulesAndClassifier(unittest.TestCase):
             "current_three_highs": has_htn,
         })
         self.assertFalse(ctrl._in_tray)
-        self.assertFalse(ctrl._is_collapsed)
+
+    def test_global_hotkey_manager_loop(self):
+        triggered = []
+        hk = GlobalHotkeyManager(
+            MOD_ALT | MOD_NOREPEAT,
+            VK_SPACE,
+            on_trigger=lambda: triggered.append(1),
+            hotkey_id=42,
+        )
+        try:
+            self.assertTrue(hk.start(), f"RegisterHotKey failed with error {hk.last_error}")
+            self.assertTrue(hk.registered)
+            self.assertIsNotNone(hk.thread_id)
+            self.assertTrue(hk.trigger_for_test())
+            deadline = time.monotonic() + 1.0
+            while not triggered and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertEqual(len(triggered), 1)
+        finally:
+            hk.stop()
+        self.assertFalse(hk.registered)
+        self.assertIsNone(hk.thread_id)
+
+    def test_expanded_card_size_reaches_screen_top(self):
+        from unittest.mock import patch
+
+        wa = (0, 0, 1920, 1032)
+        self.assertEqual(get_expanded_size(wa), (540, 1032))
+
+        visw_dir = resolve_visw_dir()
+        ctrl = ClinicAssistantController(visw_dir, smoke_test=True)
+        with patch("app.get_work_area", return_value=wa):
+            x, y, w, h = ctrl._compute_card_rect()
+            self.assertEqual((w, h), (540, 1032))
+            self.assertEqual(y, 0)
+            self.assertGreaterEqual(x, 0)
+            self.assertLessEqual(x + w, 1920)
+
+            # Legacy saved card_pos=(1483, 341) clamps safely inside work area & reaches top
+            ctrl._card_pos = (1483, 341)
+            lx, ly, lw, lh = ctrl._compute_card_rect()
+            self.assertEqual((lw, lh), (540, 1032))
+            self.assertEqual(ly, 0)
+            self.assertEqual(lx, 1920 - 540)
 
     def test_unsaved_statin_matcher(self):
         drugs = {
@@ -787,6 +935,9 @@ class TestReadOnlyClinicIntegration(unittest.TestCase):
             "OCADU0": "table2",      # BC24391100 Caduet 5/10mg
             "OZOCO2": "table2",      # AC49841100 Simpotin 20mg
             "OLOVA1": "table2",      # AC39307100 Delipic 20mg
+            "OLIPI3": "table2",      # A049226100 -> AC49226100 family match (Anxolightor 20mg)
+            "OLIPI4": "table2",      # AB55272100 -> AC55272100 family match (Atorva 10mg)
+            "DGQUES": "resin",       # A034796127 Questran (C10AC01)
             "OFENO": "tg",           # BC23770100 Lipanthyl 160mg
             "OEZET": "ezetimibe_6w", # BC24058100 Ezetrol 10mg
             "OVYTO": "combo_6w",     # B024252100 Vytorin 10/10mg

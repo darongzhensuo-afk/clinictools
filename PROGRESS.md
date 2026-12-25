@@ -16,7 +16,7 @@
 | **每日所需熱量 (TDEE)** | 2026/05/18 | 國健署 DRIs 第八版精確模式 (EER) 與臨床簡易模式 | `tools/hpa/calorie_calculator.html` |
 | **DVT 臨床評估與 Wells 指引** | 2026/06/06 | Modified Wells' Criteria (2003) 與年齡調整 D-dimer 排除標準 | `tools/cvd/dvt_calculator.html` |
 | **PRP 病歷自動生成系統** | 2026/06/19 | 再生醫學病歷標準化工具，支援超音波導引、注射部位、劑量選擇，一鍵生成英文 SOAP 病歷 | `tools/PRP record/PRP_Medical_Record_Generator.html` |
-| **門診助手（展望門診自動化）** | 2026/12/17 | 展望 WHT 四層核對跟診、唯讀 DBF 即時查詢、當次三高自動展開／還原、未存檔 Statin 表一／表二即時提示與半透明訊息泡泡、2.6.1 降血脂＋SGLT2i 三途徑＋檢驗複製 | `clinic_assistant/app.py` |
+| **門診助手（展望門診自動化）** | 2026/12/25 | 展望 WHT 四層核對跟診、唯讀 DBF 即時查詢、直入系統列＋`Alt+Space` 全域快捷鍵、滿高大字級卡片、當次三高自動展開／還原、未存檔 Statin 即時提示泡泡、2.6.1 降血脂＋SGLT2i＋檢驗複製 | `clinic_assistant/app.py` |
 
 ## 🧠 醫學邏輯與健保規範摘要 (Medical Logic)
 ### 1. 理想體重與 BMI (國健署標準)
@@ -101,6 +101,23 @@
 
 
 ## 📜 開發歷史紀錄 (Development History)
+### 2026-12-25（門診助手移除小膠囊、直入系統列、Alt+Space 全域快捷鍵與大字級滿高卡片 v2.7.4）
+
+- **移除收折小膠囊，改為「展開卡片 ↔ System Tray」二態架構 (`app.py`, `ui/index.html`, `ui/style.css`, `ui/app.js`)：**
+  - 完整移除小膠囊（`#pill-view`）、跑馬燈捲動與左右調寬程式碼；啟動時透過 `hidden=True` 直接常駐系統列待機（附 4 秒不搶焦點提示泡泡），點擊卡片右上角 `▼` 或右鍵選單直接收起至系統列。
+  - 系統列左鍵單擊改為切換展開／收起；系統列右鍵選單依狀態動態顯示「展開卡片 (Alt+Space)」或「收起至系統列 (Alt+Space)」。
+  - 隱藏視窗時同步呼叫 Win32 `ShowWindow(SW_HIDE)` 與 WinForms `form.Hide()`，避免與不搶焦點顯示（`SW_SHOWNOACTIVATE`）狀態不同步；`ui_prefs.json` 簡化為僅記憶 `card_pos`（寬容忽略舊 `pill_*` 欄位）。
+- **新增 `Alt+Space` 全域快捷鍵 (`core/hotkey.py`, `app.py`)：**
+  - 新增純 Win32 `RegisterHotKey`（`MOD_ALT | MOD_NOREPEAT` + `VK_SPACE`）背景訊息迴圈模組，無鍵盤 Hook、零 CPU 待機，可隨時在展望視窗中快速展開／收起且不搶焦點。
+- **加大展開卡片至螢幕上方界線並全面放大字級 (`app.py`, `ui/style.css`, `ui/index.html`)：**
+  - 新增 `get_expanded_size()`，展開卡片寬度加寬至 `540px` 並撐滿工作區高度（1920×1080 螢幕上為 `540×1032`），預設靠右且緊貼螢幕上方界線（`y = work_top`）；頂列加入精巧 `Alt+Space` 提示標籤。
+  - 基準字級由 `12.5px` 放大至 `15px`，同步放大標題、分頁、判定卡、血脂磁貼、核取方塊、歷次血脂表格與檢驗預覽區文字與間距。
+- **降血脂雙軌判定卡單欄重構與 2.6.1 給付標準全面稽核修復 (`modules/lipid_nhi_261.py`, `ui/lipid_rules.js`, `ui/index.html`, `ui/style.css`, `ui/app.js`)：**
+  - 雙軌判定卡改採單欄上下堆疊＋結構化指標格（給付門檻／治療目標／次要目標）、徽章化非藥物提醒與清晰缺值提示，消除窄雙欄孤字斷行。
+  - **P0 修復：** 統一 `mi1y` 鍵名修復「1年內急性 MI」自動勾選；拆分降膽固醇續用（`chol_status`）與僅 TG 藥續用；修正表二續用病患目標追蹤橫幅誤套表一目標；透析碼（`N186`/`Z992`）不再自動勾選 CKD。
+  - **P1/P2 修復：** 健保碼同廠別前綴家族比對（涵蓋 `OLIPI3`/`OLIPI4` 歸入表二）與 `C10AC` 膽酸結合樹脂分類；新增 2.6.2／2.6.3 前置提醒橫幅；表二補入頸動脈狹窄、女性 `<55` 歲停經選項與單獨 PAD 核對提醒；保留歷史基線 `LDL ≥ 190` 高風險、非 DM 續用狀態分流（`續用符合`／`續用追蹤`）、吸菸自費提醒、Friedewald 推算申報提醒與 `non-HDL-C` 次要目標比對；擴充 `E14`／`I200`／`Z951`／`Z955`／`Z9861`／`E1151`／`E1152` 並修正 CKD 雙指標獨立持久性檢核。
+- **本機驗證：** `node -c` 語法通過、[test_pipeline.py](clinic_assistant/tests/test_pipeline.py) 16 項測試（含 `GlobalHotkeyManager`、滿高界線與 2.6.1 稽核回歸測試）與 `app.py --smoke-test`（含啟動直入系統列、熱鍵展開／收起、貼齊螢幕上緣與不搶焦點）全數通過。
+
 ### 2026-12-17（門診助手：當次三高自動展開、未存檔 Statin 即時提示、半透明泡泡與簡潔右鍵選單 v2.7.3）
 
 - **半透明懸浮提示泡泡 (`core/toast_bubble.py`, `app.py`)：**
